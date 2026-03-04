@@ -1,0 +1,96 @@
+{
+  "projectType": "sdk-library",
+  "projectName": "Sia",
+  "projectDescription": "High-performance binary serialization library for JavaScript and TypeScript",
+  "theme": "aspen",
+  "primaryColor": "#94948c",
+  "lightColor": "#1c1c1c",
+  "darkColor": "#b5b5b4",
+  "navigation": {
+    "groups": [
+      {
+        "group": "Getting Started",
+        "pages": [
+          "introduction",
+          "installation",
+          "quickstart"
+        ]
+      },
+      {
+        "group": "Core Concepts",
+        "pages": [
+          "core/buffer-management",
+          "core/serialization",
+          "core/deserialization"
+        ]
+      },
+      {
+        "group": "API Reference",
+        "pages": [
+          "api/sia-class",
+          "api/integers",
+          "api/strings",
+          "api/byte-arrays",
+          "api/arrays",
+          "api/booleans",
+          "api/bigints"
+        ]
+      },
+      {
+        "group": "Guides",
+        "pages": [
+          "guides/data-types",
+          "guides/memory-management",
+          "guides/performance",
+          "guides/typescript-usage"
+        ]
+      },
+      {
+        "group": "Advanced",
+        "pages": [
+          "advanced/unsafe-buffers",
+          "advanced/custom-serialization",
+          "advanced/benchmarks"
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Binary serialization and deserialization",
+    "Support for 8/16/32/64-bit integers (signed and unsigned)",
+    "Multiple string encoding formats (UTF-8, ASCII, UTFZ)",
+    "Byte array operations with length prefixes",
+    "Array serialization with custom element handlers",
+    "BigInt support for arbitrary-precision integers",
+    "Memory-efficient buffer management",
+    "Chainable API for fluent usage"
+  ],
+  "publicApiSurface": [
+    "Sia class",
+    "Sia.alloc(size)",
+    "Sia.allocUnsafe(size)",
+    "addUInt8/16/32/64(n)",
+    "addInt8/16/32/64(n)",
+    "readUInt8/16/32/64()",
+    "readInt8/16/32/64()",
+    "addString8/16/32/64(str)",
+    "readString8/16/32/64()",
+    "addAscii(str)",
+    "readAscii()",
+    "addUtfz(str)",
+    "readUtfz()",
+    "addByteArray8/16/32/64(bytes)",
+    "readByteArray8/16/32/64()",
+    "addArray8/16/32/64(arr, fn)",
+    "readArray8/16/32/64(fn)",
+    "addBool(b)",
+    "readBool()",
+    "addBigInt(n)",
+    "readBigInt()",
+    "seek(index)",
+    "skip(bytes)",
+    "embedSia(sia)",
+    "embedBytes(bytes)",
+    "toUint8Array()"
+  ]
+}
