@@ -1,0 +1,796 @@
+---
+title: TypeScript Usage
+description: TypeScript patterns, type safety, and best practices for using Sia with TypeScript
+---
+
+Sia is built with TypeScript and provides full type safety. This guide covers TypeScript-specific patterns, type definitions, and best practices.
+
+## Type Definitions
+
+Sia exports a single main class with full type information.
+
+### Core Class
+
+```typescript
+import { Sia } from "@timeleap/sia";
+
+const sia: Sia = new Sia();
+```
+
+The `Sia` class extends `Buffer` and provides typed methods for all operations.
+
+### Type-Safe Serialization
+
+All methods are fully typed:
+
+```typescript
+const sia = new Sia();
+
+// TypeScript knows these return Sia
+sia.addUInt8(255);        // number -> Sia
+sia.addString8("hello");  // string -> Sia
+sia.addBool(true);        // boolean -> Sia
+
+// TypeScript knows these return the expected types
+sia.seek(0);
+const num: number = sia.readUInt8();
+const str: string = sia.readString8();
+const bool: boolean = sia.readBool();
+```
+
+## Serializing Typed Objects
+
+### Basic Interface Serialization
+
+```typescript
+interface User {
+  id: number;
+  username: string;
+  email: string;
+  active: boolean;
+}
+
+function serializeUser(user: User): Uint8Array {
+  const sia = Sia.alloc(256);
+  sia
+    .addUInt32(user.id)
+    .addString8(user.username)
+    .addString8(user.email)
+    .addBool(user.active);
+  return sia.toUint8Array();
+}
+
+function deserializeUser(data: Uint8Array): User {
+  const sia = new Sia(data);
+  return {
+    id: sia.readUInt32(),
+    username: sia.readString8(),
+    email: sia.readString8(),
+    active: sia.readBool(),
+  };
+}
+```
+
+### Generic Serialization Functions
+
+Create reusable serialization patterns:
+
+```typescript
+type SerializeFn<T> = (sia: Sia, item: T) => void;
+type DeserializeFn<T> = (sia: Sia) => T;
+
+function serializeArray<T>(
+  items: T[],
+  serializeFn: SerializeFn<T>
+): Uint8Array {
+  const sia = Sia.alloc(items.length * 1024);
+  sia.addArray16(items, serializeFn);
+  return sia.toUint8Array();
+}
+
+function deserializeArray<T>(
+  data: Uint8Array,
+  deserializeFn: DeserializeFn<T>
+): T[] {
+  const sia = new Sia(data);
+  return sia.readArray16(deserializeFn);
+}
+
+// Usage
+const users: User[] = [...];
+const serialized = serializeArray(users, (sia, user) => {
+  sia.addUInt32(user.id)
+    .addString8(user.username)
+    .addString8(user.email)
+    .addBool(user.active);
+});
+
+const deserialized = deserializeArray(serialized, (sia) => ({
+  id: sia.readUInt32(),
+  username: sia.readString8(),
+  email: sia.readString8(),
+  active: sia.readBool(),
+}));
+```
+
+## Type-Safe Serializer Classes
+
+### Pattern: Serializer Class
+
+Encapsulate serialization logic in classes:
+
+```typescript
+interface Message {
+  type: string;
+  timestamp: Date;
+  payload: string;
+}
+
+class MessageSerializer {
+  private sia: Sia;
+
+  constructor(bufferSize: number = 4096) {
+    this.sia = Sia.alloc(bufferSize);
+  }
+
+  serialize(message: Message): Uint8Array {
+    this.sia.seek(0);
+    this.sia
+      .addString8(message.type)
+      .addInt64(message.timestamp.valueOf())
+      .addString16(message.payload);
+    return this.sia.toUint8Array();
+  }
+
+  deserialize(data: Uint8Array): Message {
+    const sia = new Sia(data);
+    return {
+      type: sia.readString8(),
+      timestamp: new Date(sia.readInt64()),
+      payload: sia.readString16(),
+    };
+  }
+}
+
+const serializer = new MessageSerializer();
+const message: Message = {
+  type: "chat",
+  timestamp: new Date(),
+  payload: "Hello, World!",
+};
+
+const bytes = serializer.serialize(message);
+const decoded = serializer.deserialize(bytes);
+```
+
+### Pattern: Abstract Serializable Base Class
+
+Create a base class for serializable objects:
+
+```typescript
+abstract class Serializable {
+  abstract serialize(sia: Sia): void;
+  abstract deserialize(sia: Sia): void;
+
+  toBytes(): Uint8Array {
+    const sia = Sia.alloc(this.estimateSize());
+    this.serialize(sia);
+    return sia.toUint8Array();
+  }
+
+  fromBytes(data: Uint8Array): void {
+    const sia = new Sia(data);
+    this.deserialize(sia);
+  }
+
+  protected estimateSize(): number {
+    return 1024; // Override in subclasses
+  }
+}
+
+class User extends Serializable {
+  constructor(
+    public id: number = 0,
+    public username: string = "",
+    public email: string = ""
+  ) {
+    super();
+  }
+
+  serialize(sia: Sia): void {
+    sia
+      .addUInt32(this.id)
+      .addString8(this.username)
+      .addString8(this.email);
+  }
+
+  deserialize(sia: Sia): void {
+    this.id = sia.readUInt32();
+    this.username = sia.readString8();
+    this.email = sia.readString8();
+  }
+
+  protected estimateSize(): number {
+    return 4 + 1 + this.username.length + 1 + this.email.length;
+  }
+}
+
+// Usage
+const user = new User(1, "alice", "alice@example.com");
+const bytes = user.toBytes();
+
+const loaded = new User();
+loaded.fromBytes(bytes);
+```
+
+## Advanced Type Patterns
+
+### Type-Safe Version Handling
+
+```typescript
+enum MessageVersion {
+  V1 = 1,
+  V2 = 2,
+}
+
+interface MessageV1 {
+  type: string;
+  content: string;
+}
+
+interface MessageV2 {
+  type: string;
+  content: string;
+  metadata: Record<string, string>;
+}
+
+type Message = MessageV1 | MessageV2;
+
+function serializeMessage(message: Message): Uint8Array {
+  const sia = Sia.alloc(4096);
+
+  if ("metadata" in message) {
+    // V2
+    sia.addUInt8(MessageVersion.V2)
+      .addString8(message.type)
+      .addString16(message.content)
+      .addArray8(
+        Object.entries(message.metadata),
+        (s, [key, value]) => {
+          s.addString8(key).addString8(value);
+        }
+      );
+  } else {
+    // V1
+    sia.addUInt8(MessageVersion.V1)
+      .addString8(message.type)
+      .addString16(message.content);
+  }
+
+  return sia.toUint8Array();
+}
+
+function deserializeMessage(data: Uint8Array): Message {
+  const sia = new Sia(data);
+  const version = sia.readUInt8();
+
+  const type = sia.readString8();
+  const content = sia.readString16();
+
+  if (version === MessageVersion.V2) {
+    const metadata: Record<string, string> = {};
+    const entries = sia.readArray8((s) => [s.readString8(), s.readString8()]);
+    for (const [key, value] of entries) {
+      metadata[key] = value;
+    }
+    return { type, content, metadata };
+  }
+
+  return { type, content };
+}
+```
+
+### Discriminated Unions
+
+```typescript
+interface TextMessage {
+  kind: "text";
+  text: string;
+}
+
+interface ImageMessage {
+  kind: "image";
+  url: string;
+  width: number;
+  height: number;
+}
+
+interface VideoMessage {
+  kind: "video";
+  url: string;
+  duration: number;
+}
+
+type ChatMessage = TextMessage | ImageMessage | VideoMessage;
+
+function serializeChatMessage(message: ChatMessage): Uint8Array {
+  const sia = Sia.alloc(1024);
+
+  switch (message.kind) {
+    case "text":
+      sia.addUInt8(1).addString16(message.text);
+      break;
+    case "image":
+      sia.addUInt8(2)
+        .addString16(message.url)
+        .addUInt32(message.width)
+        .addUInt32(message.height);
+      break;
+    case "video":
+      sia.addUInt8(3)
+        .addString16(message.url)
+        .addUInt32(message.duration);
+      break;
+  }
+
+  return sia.toUint8Array();
+}
+
+function deserializeChatMessage(data: Uint8Array): ChatMessage {
+  const sia = new Sia(data);
+  const kind = sia.readUInt8();
+
+  switch (kind) {
+    case 1:
+      return { kind: "text", text: sia.readString16() };
+    case 2:
+      return {
+        kind: "image",
+        url: sia.readString16(),
+        width: sia.readUInt32(),
+        height: sia.readUInt32(),
+      };
+    case 3:
+      return {
+        kind: "video",
+        url: sia.readString16(),
+        duration: sia.readUInt32(),
+      };
+    default:
+      throw new Error(`Unknown message kind: ${kind}`);
+  }
+}
+```
+
+## Type Guards and Validation
+
+### Runtime Type Validation
+
+```typescript
+interface User {
+  id: number;
+  username: string;
+  email: string;
+}
+
+function isUser(obj: unknown): obj is User {
+  return (
+    typeof obj === "object" &&
+    obj !== null &&
+    "id" in obj &&
+    typeof (obj as User).id === "number" &&
+    "username" in obj &&
+    typeof (obj as User).username === "string" &&
+    "email" in obj &&
+    typeof (obj as User).email === "string"
+  );
+}
+
+function serializeUserSafe(obj: unknown): Uint8Array {
+  if (!isUser(obj)) {
+    throw new TypeError("Object is not a valid User");
+  }
+
+  const sia = Sia.alloc(256);
+  sia
+    .addUInt32(obj.id)
+    .addString8(obj.username)
+    .addString8(obj.email);
+  return sia.toUint8Array();
+}
+```
+
+### Zod Integration
+
+Use Zod for schema validation:
+
+```typescript
+import { z } from "zod";
+
+const UserSchema = z.object({
+  id: z.number().int().positive(),
+  username: z.string().min(3).max(20),
+  email: z.string().email(),
+  active: z.boolean(),
+});
+
+type User = z.infer<typeof UserSchema>;
+
+function serializeUser(obj: unknown): Uint8Array {
+  const user = UserSchema.parse(obj); // Throws if invalid
+
+  const sia = Sia.alloc(256);
+  sia
+    .addUInt32(user.id)
+    .addString8(user.username)
+    .addString8(user.email)
+    .addBool(user.active);
+  return sia.toUint8Array();
+}
+
+function deserializeUser(data: Uint8Array): User {
+  const sia = new Sia(data);
+  const obj = {
+    id: sia.readUInt32(),
+    username: sia.readString8(),
+    email: sia.readString8(),
+    active: sia.readBool(),
+  };
+  return UserSchema.parse(obj); // Validate deserialized data
+}
+```
+
+## Generic Codec Pattern
+
+Create a reusable codec abstraction:
+
+```typescript
+interface Codec<T> {
+  encode(value: T): Uint8Array;
+  decode(data: Uint8Array): T;
+}
+
+class SiaCodec<T> implements Codec<T> {
+  constructor(
+    private encodeFn: (sia: Sia, value: T) => void,
+    private decodeFn: (sia: Sia) => T,
+    private bufferSize: number = 1024
+  ) {}
+
+  encode(value: T): Uint8Array {
+    const sia = Sia.alloc(this.bufferSize);
+    this.encodeFn(sia, value);
+    return sia.toUint8Array();
+  }
+
+  decode(data: Uint8Array): T {
+    const sia = new Sia(data);
+    return this.decodeFn(sia);
+  }
+}
+
+// Define codec for User type
+interface User {
+  id: number;
+  username: string;
+  email: string;
+}
+
+const userCodec = new SiaCodec<User>(
+  (sia, user) => {
+    sia
+      .addUInt32(user.id)
+      .addString8(user.username)
+      .addString8(user.email);
+  },
+  (sia) => ({
+    id: sia.readUInt32(),
+    username: sia.readString8(),
+    email: sia.readString8(),
+  }),
+  256
+);
+
+// Usage
+const user: User = { id: 1, username: "alice", email: "alice@example.com" };
+const encoded = userCodec.encode(user);
+const decoded = userCodec.decode(encoded);
+```
+
+## Array Serialization Patterns
+
+### Homogeneous Arrays
+
+```typescript
+function serializeNumbers(numbers: number[]): Uint8Array {
+  const sia = Sia.alloc(numbers.length * 4 + 2);
+  sia.addArray16(numbers, (s, n) => s.addUInt32(n));
+  return sia.toUint8Array();
+}
+
+function deserializeNumbers(data: Uint8Array): number[] {
+  const sia = new Sia(data);
+  return sia.readArray16((s) => s.readUInt32());
+}
+```
+
+### Heterogeneous Arrays
+
+```typescript
+type Value = string | number | boolean;
+
+function serializeValues(values: Value[]): Uint8Array {
+  const sia = Sia.alloc(4096);
+  sia.addArray16(values, (s, value) => {
+    if (typeof value === "string") {
+      s.addUInt8(1).addString8(value);
+    } else if (typeof value === "number") {
+      s.addUInt8(2).addInt32(value);
+    } else {
+      s.addUInt8(3).addBool(value);
+    }
+  });
+  return sia.toUint8Array();
+}
+
+function deserializeValues(data: Uint8Array): Value[] {
+  const sia = new Sia(data);
+  return sia.readArray16((s) => {
+    const type = s.readUInt8();
+    switch (type) {
+      case 1:
+        return s.readString8();
+      case 2:
+        return s.readInt32();
+      case 3:
+        return s.readBool();
+      default:
+        throw new Error(`Unknown type: ${type}`);
+    }
+  });
+}
+```
+
+## Error Handling
+
+### Type-Safe Error Handling
+
+```typescript
+class SerializationError extends Error {
+  constructor(
+    message: string,
+    public readonly cause?: unknown
+  ) {
+    super(message);
+    this.name = "SerializationError";
+  }
+}
+
+class DeserializationError extends Error {
+  constructor(
+    message: string,
+    public readonly cause?: unknown
+  ) {
+    super(message);
+    this.name = "DeserializationError";
+  }
+}
+
+function serializeUser(user: User): Uint8Array {
+  try {
+    const sia = Sia.alloc(256);
+    sia
+      .addUInt32(user.id)
+      .addString8(user.username)
+      .addString8(user.email);
+    return sia.toUint8Array();
+  } catch (error) {
+    throw new SerializationError("Failed to serialize user", error);
+  }
+}
+
+function deserializeUser(data: Uint8Array): User {
+  try {
+    const sia = new Sia(data);
+    return {
+      id: sia.readUInt32(),
+      username: sia.readString8(),
+      email: sia.readString8(),
+    };
+  } catch (error) {
+    throw new DeserializationError("Failed to deserialize user", error);
+  }
+}
+```
+
+## Best Practices
+
+### 1. Define Explicit Interfaces
+
+```typescript
+// GOOD: Explicit interface
+interface Product {
+  id: number;
+  name: string;
+  price: number;
+}
+
+// BAD: Using any or unknown without validation
+function serialize(obj: any): Uint8Array {
+  // ...
+}
+```
+
+### 2. Use Type Guards
+
+```typescript
+function serializeValue(value: unknown): Uint8Array {
+  const sia = Sia.alloc(256);
+
+  if (typeof value === "string") {
+    sia.addUInt8(1).addString8(value);
+  } else if (typeof value === "number") {
+    sia.addUInt8(2).addInt32(value);
+  } else if (typeof value === "boolean") {
+    sia.addUInt8(3).addBool(value);
+  } else {
+    throw new TypeError(`Unsupported type: ${typeof value}`);
+  }
+
+  return sia.toUint8Array();
+}
+```
+
+### 3. Encapsulate Serialization Logic
+
+```typescript
+// GOOD: Encapsulated in class
+class UserRepository {
+  private serialize(user: User): Uint8Array {
+    const sia = Sia.alloc(256);
+    sia.addUInt32(user.id).addString8(user.username);
+    return sia.toUint8Array();
+  }
+
+  private deserialize(data: Uint8Array): User {
+    const sia = new Sia(data);
+    return {
+      id: sia.readUInt32(),
+      username: sia.readString8(),
+      email: sia.readString8(),
+    };
+  }
+
+  save(user: User): void {
+    const data = this.serialize(user);
+    // Save to storage
+  }
+
+  load(id: number): User {
+    const data = this.loadFromStorage(id);
+    return this.deserialize(data);
+  }
+}
+```
+
+### 4. Use Const Assertions for Type Safety
+
+```typescript
+const MessageTypes = {
+  CHAT: 1,
+  IMAGE: 2,
+  VIDEO: 3,
+} as const;
+
+type MessageType = (typeof MessageTypes)[keyof typeof MessageTypes];
+
+function serializeMessage(type: MessageType, content: string): Uint8Array {
+  const sia = Sia.alloc(512);
+  sia.addUInt8(type).addString16(content);
+  return sia.toUint8Array();
+}
+```
+
+### 5. Leverage Method Chaining
+
+```typescript
+// GOOD: Fluent API with method chaining
+const sia = Sia.alloc(256);
+sia
+  .addUInt32(user.id)
+  .addString8(user.username)
+  .addString8(user.email)
+  .addBool(user.active);
+
+// ACCEPTABLE: One call per line when more readable
+const sia2 = Sia.alloc(256);
+sia2.addUInt32(user.id);
+sia2.addString8(user.username);
+sia2.addString8(user.email);
+sia2.addBool(user.active);
+```
+
+### 6. Document Binary Format
+
+```typescript
+/**
+ * User binary format:
+ * - id: UInt32 (4 bytes)
+ * - username: String8 (1 byte length + N bytes)
+ * - email: String8 (1 byte length + N bytes)
+ * - active: Bool (1 byte)
+ * - createdAt: Int64 (8 bytes, Unix timestamp ms)
+ */
+function serializeUser(user: User): Uint8Array {
+  const sia = Sia.alloc(256);
+  sia
+    .addUInt32(user.id)
+    .addString8(user.username)
+    .addString8(user.email)
+    .addBool(user.active)
+    .addInt64(user.createdAt.valueOf());
+  return sia.toUint8Array();
+}
+```
+
+## Real-World Example: Type-Safe Message Protocol
+
+From `src/benchmark/tests/sia.ts:1-36`, here's how to build a type-safe protocol:
+
+```typescript
+import { Sia } from "@timeleap/sia";
+
+interface User {
+  userId: string;
+  username: string;
+  email: string;
+  avatar: string;
+  password: string;
+  birthdate: Date;
+  registeredAt: Date;
+}
+
+class UserProtocol {
+  private sia = new Sia();
+
+  encodeUsers(users: User[]): Uint8Array {
+    return this.sia
+      .seek(0)
+      .addArray16(users, (sia, user) => {
+        sia
+          .addAscii(user.userId)
+          .addAscii(user.username)
+          .addAscii(user.email)
+          .addAscii(user.avatar)
+          .addAscii(user.password)
+          .addInt64(user.birthdate.valueOf())
+          .addInt64(user.registeredAt.valueOf());
+      })
+      .toUint8ArrayReference();
+  }
+
+  decodeUsers(data: Uint8Array): User[] {
+    const sia = new Sia(data);
+    return sia.readArray16((s) => ({
+      userId: s.readAscii(),
+      username: s.readAscii(),
+      email: s.readAscii(),
+      avatar: s.readAscii(),
+      password: s.readAscii(),
+      birthdate: new Date(s.readInt64()),
+      registeredAt: new Date(s.readInt64()),
+    }));
+  }
+}
+
+const protocol = new UserProtocol();
+const users: User[] = [...];
+const encoded = protocol.encodeUsers(users);
+const decoded = protocol.decodeUsers(encoded);
+```
+
+This pattern provides:
+- Full type safety
+- Encapsulation of serialization logic
+- Reusable protocol handling
+- Performance through buffer reuse

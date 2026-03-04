@@ -1,0 +1,676 @@
+---
+title: "Custom Serialization Patterns"
+description: "Advanced techniques for creating custom serialization patterns, embedding Sia instances, and handling complex data structures"
+---
+
+## Overview
+
+While Sia's built-in methods handle common data types, real-world applications often require custom serialization patterns for complex data structures. This guide covers advanced techniques for building reusable, type-safe serialization patterns.
+
+## Embedding Sia Instances
+
+Sia instances can be embedded within each other, enabling composition of serialized data structures.
+
+### The embedSia Method
+
+The `embedSia` method adds the contents of one Sia instance to another:
+
+```typescript
+embedSia(sia: Sia): Sia {
+  this.add(sia.toUint8Array());
+  return this;
+}
+```
+
+### Basic Example
+
+```typescript
+import { Sia } from "@timeleap/sia";
+
+// Create a header
+const header = new Sia();
+header
+  .addUInt8(1) // version
+  .addUInt32(Date.now()); // timestamp
+
+// Create a payload
+const payload = new Sia();
+payload
+  .addString8("user@example.com")
+  .addUInt32(42);
+
+// Combine them
+const message = new Sia();
+message
+  .embedSia(header)
+  .embedSia(payload);
+
+const serialized = message.toUint8Array();
+```
+
+### When to Use embedSia
+
+<Check>
+  Use `embedSia` when:
+  - Building modular message formats
+  - Composing reusable serialization components
+  - Creating layered protocols (headers + body)
+  - Nesting data structures with independent lifecycles
+</Check>
+
+## Creating Custom Serializers
+
+### Pattern 1: Type-Safe Serializers
+
+Create serializer functions that encapsulate serialization logic:
+
+```typescript
+interface User {
+  id: string;
+  name: string;
+  email: string;
+  age: number;
+  active: boolean;
+}
+
+function serializeUser(sia: Sia, user: User): Sia {
+  return sia
+    .addString8(user.id)
+    .addString8(user.name)
+    .addString8(user.email)
+    .addUInt8(user.age)
+    .addBool(user.active);
+}
+
+function deserializeUser(sia: Sia): User {
+  return {
+    id: sia.readString8(),
+    name: sia.readString8(),
+    email: sia.readString8(),
+    age: sia.readUInt8(),
+    active: sia.readBool(),
+  };
+}
+
+// Usage
+const user: User = {
+  id: "123",
+  name: "Alice",
+  email: "alice@example.com",
+  age: 30,
+  active: true,
+};
+
+const sia = new Sia();
+serializeUser(sia, user);
+
+// Deserialize
+sia.seek(0);
+const decoded = deserializeUser(sia);
+```
+
+### Pattern 2: Class-Based Serializers
+
+Encapsulate serialization logic within classes:
+
+```typescript
+class SerializableUser {
+  constructor(
+    public id: string,
+    public name: string,
+    public email: string,
+    public age: number,
+    public active: boolean
+  ) {}
+
+  serialize(sia: Sia): Sia {
+    return sia
+      .addString8(this.id)
+      .addString8(this.name)
+      .addString8(this.email)
+      .addUInt8(this.age)
+      .addBool(this.active);
+  }
+
+  static deserialize(sia: Sia): SerializableUser {
+    return new SerializableUser(
+      sia.readString8(),
+      sia.readString8(),
+      sia.readString8(),
+      sia.readUInt8(),
+      sia.readBool()
+    );
+  }
+
+  toBytes(): Uint8Array {
+    const sia = new Sia();
+    this.serialize(sia);
+    return sia.toUint8Array();
+  }
+
+  static fromBytes(bytes: Uint8Array): SerializableUser {
+    const sia = new Sia(bytes);
+    return SerializableUser.deserialize(sia);
+  }
+}
+
+// Usage
+const user = new SerializableUser("123", "Alice", "alice@example.com", 30, true);
+const bytes = user.toBytes();
+const decoded = SerializableUser.fromBytes(bytes);
+```
+
+### Pattern 3: Generic Serialization Helpers
+
+Create reusable helpers for common patterns:
+
+```typescript
+type Serializer<T> = (sia: Sia, item: T) => void;
+type Deserializer<T> = (sia: Sia) => T;
+
+class SerializationHelper<T> {
+  constructor(
+    private serializer: Serializer<T>,
+    private deserializer: Deserializer<T>
+  ) {}
+
+  serialize(item: T): Uint8Array {
+    const sia = new Sia();
+    this.serializer(sia, item);
+    return sia.toUint8Array();
+  }
+
+  deserialize(bytes: Uint8Array): T {
+    const sia = new Sia(bytes);
+    return this.deserializer(sia);
+  }
+
+  serializeArray(items: T[]): Uint8Array {
+    const sia = new Sia();
+    sia.addArray32(items, this.serializer);
+    return sia.toUint8Array();
+  }
+
+  deserializeArray(bytes: Uint8Array): T[] {
+    const sia = new Sia(bytes);
+    return sia.readArray32(this.deserializer);
+  }
+}
+
+// Usage
+const userHelper = new SerializationHelper<User>(
+  (sia, user) => serializeUser(sia, user),
+  (sia) => deserializeUser(sia)
+);
+
+const users = [user1, user2, user3];
+const bytes = userHelper.serializeArray(users);
+const decoded = userHelper.deserializeArray(bytes);
+```
+
+## Complex Data Structures
+
+### Nested Objects
+
+```typescript
+interface Address {
+  street: string;
+  city: string;
+  zipCode: string;
+}
+
+interface UserWithAddress {
+  id: string;
+  name: string;
+  address: Address;
+}
+
+function serializeAddress(sia: Sia, address: Address): void {
+  sia
+    .addString8(address.street)
+    .addString8(address.city)
+    .addString8(address.zipCode);
+}
+
+function deserializeAddress(sia: Sia): Address {
+  return {
+    street: sia.readString8(),
+    city: sia.readString8(),
+    zipCode: sia.readString8(),
+  };
+}
+
+function serializeUserWithAddress(sia: Sia, user: UserWithAddress): void {
+  sia
+    .addString8(user.id)
+    .addString8(user.name);
+  
+  // Serialize nested address
+  serializeAddress(sia, user.address);
+}
+
+function deserializeUserWithAddress(sia: Sia): UserWithAddress {
+  return {
+    id: sia.readString8(),
+    name: sia.readString8(),
+    address: deserializeAddress(sia),
+  };
+}
+```
+
+### Optional Fields
+
+Handle optional fields with boolean flags:
+
+```typescript
+interface UserProfile {
+  id: string;
+  name: string;
+  bio?: string;
+  avatarUrl?: string;
+}
+
+function serializeUserProfile(sia: Sia, profile: UserProfile): void {
+  sia
+    .addString8(profile.id)
+    .addString8(profile.name)
+    .addBool(profile.bio !== undefined);
+  
+  if (profile.bio !== undefined) {
+    sia.addString8(profile.bio);
+  }
+  
+  sia.addBool(profile.avatarUrl !== undefined);
+  if (profile.avatarUrl !== undefined) {
+    sia.addString8(profile.avatarUrl);
+  }
+}
+
+function deserializeUserProfile(sia: Sia): UserProfile {
+  const profile: UserProfile = {
+    id: sia.readString8(),
+    name: sia.readString8(),
+  };
+  
+  const hasBio = sia.readBool();
+  if (hasBio) {
+    profile.bio = sia.readString8();
+  }
+  
+  const hasAvatarUrl = sia.readBool();
+  if (hasAvatarUrl) {
+    profile.avatarUrl = sia.readString8();
+  }
+  
+  return profile;
+}
+```
+
+### Discriminated Unions (Tagged Types)
+
+```typescript
+type Message =
+  | { type: 'text'; content: string }
+  | { type: 'image'; url: string; width: number; height: number }
+  | { type: 'video'; url: string; duration: number };
+
+const MESSAGE_TYPE = {
+  TEXT: 0,
+  IMAGE: 1,
+  VIDEO: 2,
+} as const;
+
+function serializeMessage(sia: Sia, message: Message): void {
+  switch (message.type) {
+    case 'text':
+      sia
+        .addUInt8(MESSAGE_TYPE.TEXT)
+        .addString8(message.content);
+      break;
+    case 'image':
+      sia
+        .addUInt8(MESSAGE_TYPE.IMAGE)
+        .addString8(message.url)
+        .addUInt32(message.width)
+        .addUInt32(message.height);
+      break;
+    case 'video':
+      sia
+        .addUInt8(MESSAGE_TYPE.VIDEO)
+        .addString8(message.url)
+        .addUInt32(message.duration);
+      break;
+  }
+}
+
+function deserializeMessage(sia: Sia): Message {
+  const type = sia.readUInt8();
+  
+  switch (type) {
+    case MESSAGE_TYPE.TEXT:
+      return {
+        type: 'text',
+        content: sia.readString8(),
+      };
+    case MESSAGE_TYPE.IMAGE:
+      return {
+        type: 'image',
+        url: sia.readString8(),
+        width: sia.readUInt32(),
+        height: sia.readUInt32(),
+      };
+    case MESSAGE_TYPE.VIDEO:
+      return {
+        type: 'video',
+        url: sia.readString8(),
+        duration: sia.readUInt32(),
+      };
+    default:
+      throw new Error(`Unknown message type: ${type}`);
+  }
+}
+```
+
+### Maps and Dictionaries
+
+```typescript
+function serializeMap(sia: Sia, map: Map<string, number>): void {
+  const entries = Array.from(map.entries());
+  
+  sia.addArray16(entries, (sia, [key, value]) => {
+    sia.addString8(key).addUInt32(value);
+  });
+}
+
+function deserializeMap(sia: Sia): Map<string, number> {
+  const entries = sia.readArray16((sia) => {
+    const key = sia.readString8();
+    const value = sia.readUInt32();
+    return [key, value] as [string, number];
+  });
+  
+  return new Map(entries);
+}
+
+// Usage
+const scores = new Map([
+  ['alice', 100],
+  ['bob', 85],
+  ['charlie', 92],
+]);
+
+const sia = new Sia();
+serializeMap(sia, scores);
+
+sia.seek(0);
+const decodedScores = deserializeMap(sia);
+```
+
+## Versioning and Evolution
+
+### Schema Versioning
+
+Include version numbers to support schema evolution:
+
+```typescript
+const USER_SCHEMA_V1 = 1;
+const USER_SCHEMA_V2 = 2;
+
+function serializeUserV2(sia: Sia, user: User): void {
+  sia
+    .addUInt8(USER_SCHEMA_V2) // Version header
+    .addString8(user.id)
+    .addString8(user.name)
+    .addString8(user.email)
+    .addUInt8(user.age)
+    .addBool(user.active);
+}
+
+function deserializeUser(sia: Sia): User {
+  const version = sia.readUInt8();
+  
+  switch (version) {
+    case USER_SCHEMA_V1:
+      return deserializeUserV1(sia);
+    case USER_SCHEMA_V2:
+      return deserializeUserV2(sia);
+    default:
+      throw new Error(`Unsupported user schema version: ${version}`);
+  }
+}
+
+function deserializeUserV1(sia: Sia): User {
+  // Old format: no 'active' field
+  return {
+    id: sia.readString8(),
+    name: sia.readString8(),
+    email: sia.readString8(),
+    age: sia.readUInt8(),
+    active: true, // Default value for backward compatibility
+  };
+}
+
+function deserializeUserV2(sia: Sia): User {
+  return {
+    id: sia.readString8(),
+    name: sia.readString8(),
+    email: sia.readString8(),
+    age: sia.readUInt8(),
+    active: sia.readBool(),
+  };
+}
+```
+
+### Forward Compatibility with Length Prefixes
+
+```typescript
+function serializeUserFlexible(sia: Sia, user: User): void {
+  const tempSia = new Sia();
+  
+  // Serialize to temporary buffer
+  tempSia
+    .addUInt8(USER_SCHEMA_V2)
+    .addString8(user.id)
+    .addString8(user.name)
+    .addString8(user.email)
+    .addUInt8(user.age)
+    .addBool(user.active);
+  
+  const data = tempSia.toUint8Array();
+  
+  // Add length prefix for forward compatibility
+  sia.addByteArray32(data);
+}
+
+function deserializeUserFlexible(sia: Sia): User {
+  // Read length-prefixed data
+  const data = sia.readByteArray32();
+  const userSia = new Sia(data);
+  
+  const version = userSia.readUInt8();
+  
+  // Future versions can skip unknown data using the length prefix
+  switch (version) {
+    case USER_SCHEMA_V1:
+      return deserializeUserV1(userSia);
+    case USER_SCHEMA_V2:
+      return deserializeUserV2(userSia);
+    default:
+      // Unknown version - can skip safely
+      throw new Error(`Unknown version ${version}`);
+  }
+}
+```
+
+## Performance Optimization
+
+### Reusing Sia Instances
+
+```typescript
+class UserSerializer {
+  private sia = new Sia();
+  
+  serialize(user: User): Uint8Array {
+    this.sia.seek(0); // Reset to beginning
+    
+    serializeUser(this.sia, user);
+    return this.sia.toUint8Array();
+  }
+}
+
+// Reuse the same Sia instance across many serializations
+const serializer = new UserSerializer();
+const bytes1 = serializer.serialize(user1);
+const bytes2 = serializer.serialize(user2);
+```
+
+### Pre-allocating Buffer Size
+
+```typescript
+function serializeUserOptimized(user: User): Uint8Array {
+  // Calculate exact size needed
+  const size = 
+    1 + user.id.length +      // id string (1 byte length + data)
+    1 + user.name.length +    // name string
+    1 + user.email.length +   // email string
+    1 +                       // age uint8
+    1;                        // active bool
+  
+  const sia = Sia.alloc(size);
+  serializeUser(sia, user);
+  
+  return sia.toUint8ArrayReference(); // Use reference for zero-copy
+}
+```
+
+### Batch Processing
+
+```typescript
+function serializeUserBatch(users: User[]): Uint8Array {
+  // Estimate size: ~100 bytes per user on average
+  const estimatedSize = users.length * 100;
+  const sia = Sia.alloc(estimatedSize);
+  
+  sia.addArray32(users, (sia, user) => {
+    serializeUser(sia, user);
+  });
+  
+  return sia.toUint8Array();
+}
+```
+
+## Error Handling
+
+### Validation During Deserialization
+
+```typescript
+function deserializeUserSafe(sia: Sia): User {
+  const user: User = {
+    id: sia.readString8(),
+    name: sia.readString8(),
+    email: sia.readString8(),
+    age: sia.readUInt8(),
+    active: sia.readBool(),
+  };
+  
+  // Validate
+  if (user.age > 150) {
+    throw new Error(`Invalid age: ${user.age}`);
+  }
+  
+  if (!user.email.includes('@')) {
+    throw new Error(`Invalid email: ${user.email}`);
+  }
+  
+  return user;
+}
+```
+
+### Try-Catch Wrappers
+
+```typescript
+function safeDeserialize<T>(
+  bytes: Uint8Array,
+  deserializer: Deserializer<T>
+): T | null {
+  try {
+    const sia = new Sia(bytes);
+    return deserializer(sia);
+  } catch (error) {
+    console.error('Deserialization failed:', error);
+    return null;
+  }
+}
+
+// Usage
+const user = safeDeserialize(bytes, deserializeUser);
+if (user === null) {
+  // Handle error
+}
+```
+
+## Advanced: Custom Buffer Implementation
+
+For ultimate control, you can extend Sia's Buffer class:
+
+```typescript
+import { Buffer } from "@timeleap/sia/buffer";
+
+class CircularBuffer extends Buffer {
+  private writePos = 0;
+  private readPos = 0;
+  
+  write(data: Uint8Array): void {
+    const available = this.size - this.writePos;
+    
+    if (data.length <= available) {
+      this.content.set(data, this.writePos);
+      this.writePos += data.length;
+    } else {
+      // Wrap around
+      this.content.set(data.subarray(0, available), this.writePos);
+      this.content.set(data.subarray(available), 0);
+      this.writePos = data.length - available;
+    }
+  }
+  
+  read(length: number): Uint8Array {
+    const result = new Uint8Array(length);
+    const available = this.size - this.readPos;
+    
+    if (length <= available) {
+      result.set(this.content.subarray(this.readPos, this.readPos + length));
+      this.readPos += length;
+    } else {
+      // Wrap around
+      result.set(this.content.subarray(this.readPos, this.size));
+      result.set(this.content.subarray(0, length - available), available);
+      this.readPos = length - available;
+    }
+    
+    return result;
+  }
+}
+```
+
+## Summary
+
+<CardGroup cols={2}>
+  <Card title="Key Techniques" icon="lightbulb">
+    - Type-safe serializer functions
+    - Class-based serialization
+    - Embedding Sia instances
+    - Schema versioning
+  </Card>
+  
+  <Card title="Best Practices" icon="check-circle">
+    - Reuse Sia instances when possible
+    - Include version headers for evolution
+    - Validate during deserialization
+    - Pre-allocate buffers for known sizes
+  </Card>
+</CardGroup>
+
+<Tip>
+  Start with simple function-based serializers, then migrate to class-based approaches as complexity grows. Always include version headers for production code.
+</Tip>

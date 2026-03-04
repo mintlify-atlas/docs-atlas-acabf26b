@@ -1,80 +1,320 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: Quick Start
+description: Get started with Sia in minutes with this hands-on guide
 ---
 
-## Get started in three steps
+# Quick Start Guide
 
-Get your documentation site running locally and make your first customization.
+This guide will walk you through creating your first Sia serialization example, demonstrating the core concepts and basic usage patterns.
 
-### Step 1: Set up your local environment
+## Prerequisites
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
+Before you begin, make sure you have:
+
+- Node.js 14 or higher installed
+- A JavaScript or TypeScript project set up
+- The `@timeleap/sia` package installed (see [Installation](/installation))
+
+## Your First Serialization
+
+Let's create a simple example that serializes user data.
+
+<Steps>
+  <Step title="Import and Create a Sia Instance">
+    First, import the Sia class and create a new instance:
     
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
+    ```typescript
+    import { Sia } from "@timeleap/sia";
     
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 2: Deploy your changes
-
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
+    // Create a new Sia instance
+    const sia = new Sia();
+    ```
     
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
+    <Note>
+      By default, `new Sia()` uses a shared 32MB buffer for optimal performance. For more control over memory allocation, see [Buffer Management](/core/buffer-management).
+    </Note>
+  </Step>
+  
+  <Step title="Serialize Data">
+    Use the chainable API to add data to the buffer:
+    
+    ```typescript
+    // Serialize user data
+    sia
+      .addString8("john.doe@example.com")  // Email (UTF-8 with 8-bit length)
+      .addUInt32(42)                       // User ID
+      .addBool(true)                       // Is active
+      .addString8("John Doe");             // Full name
+    
+    // Get the serialized bytes
+    const serialized = sia.toUint8Array();
+    
+    console.log("Serialized bytes:", serialized);
+    console.log("Size:", serialized.length, "bytes");
+    ```
+    
+    <Info>
+      All `add*` methods return the Sia instance, enabling method chaining for cleaner, more readable code.
+    </Info>
+  </Step>
+  
+  <Step title="Deserialize Data">
+    To read the data back, create a new Sia instance with the serialized bytes:
+    
+    ```typescript
+    // Create a new Sia instance from the serialized data
+    const reader = new Sia(serialized);
+    
+    // Read data in the same order it was written
+    const email = reader.readString8();
+    const userId = reader.readUInt32();
+    const isActive = reader.readBool();
+    const fullName = reader.readString8();
+    
+    console.log("Email:", email);
+    console.log("User ID:", userId);
+    console.log("Active:", isActive);
+    console.log("Name:", fullName);
+    ```
+    
+    <Warning>
+      Data must be read in the **exact same order** and using the **same data types** as it was written. Mismatched types will result in incorrect values or errors.
+    </Warning>
+  </Step>
+</Steps>
+
+## Understanding Offsets
+
+Sia maintains an internal offset that tracks the current position in the buffer. Each read or write operation automatically advances the offset:
+
+```typescript
+const sia = new Sia();
+
+console.log("Initial offset:", sia.offset); // 0
+
+sia.addUInt8(100);
+console.log("After addUInt8:", sia.offset); // 1
+
+sia.addUInt32(1000);
+console.log("After addUInt32:", sia.offset); // 5
+
+// Reset to read from the beginning
+sia.seek(0);
+console.log("After seek(0):", sia.offset); // 0
+```
+
+<Accordion title="Advanced: Manual Offset Control">
+  You can manually control the offset using `seek()` and `skip()`:
+  
+  ```typescript
+  const sia = new Sia();
+  
+  sia.addUInt8(1);
+  sia.addUInt8(2);
+  sia.addUInt8(3);
+  
+  // Jump to a specific position
+  sia.seek(1);
+  console.log(sia.readUInt8()); // 2
+  
+  // Skip forward
+  sia.seek(0);
+  sia.skip(2);
+  console.log(sia.readUInt8()); // 3
+  ```
 </Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+## Working with Complex Data
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+### Serializing Arrays
 
-### Step 3: Go live
+Use the array methods to serialize collections:
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+```typescript
+const sia = new Sia();
 
-## Next steps
+const userIds = [101, 102, 103, 104];
 
-Now that you have your docs running, explore these key features:
+// Serialize array with 8-bit length prefix
+sia.addArray8(userIds, (s, id) => s.addUInt32(id));
+
+// Deserialize
+sia.seek(0);
+const readIds = sia.readArray8((s) => s.readUInt32());
+
+console.log(readIds); // [101, 102, 103, 104]
+```
+
+### Serializing Objects
+
+For complex objects, serialize each field individually:
+
+```typescript
+interface User {
+  id: number;
+  email: string;
+  active: boolean;
+  balance: number;
+}
+
+function serializeUser(sia: Sia, user: User): Sia {
+  return sia
+    .addUInt32(user.id)
+    .addString8(user.email)
+    .addBool(user.active)
+    .addUInt32(Math.floor(user.balance * 100)); // Store cents as integer
+}
+
+function deserializeUser(sia: Sia): User {
+  return {
+    id: sia.readUInt32(),
+    email: sia.readString8(),
+    active: sia.readBool(),
+    balance: sia.readUInt32() / 100, // Convert cents back to dollars
+  };
+}
+
+// Usage
+const sia = new Sia();
+const user = {
+  id: 42,
+  email: "user@example.com",
+  active: true,
+  balance: 123.45
+};
+
+serializeUser(sia, user);
+const bytes = sia.toUint8Array();
+
+// Deserialize
+const reader = new Sia(bytes);
+const readUser = deserializeUser(reader);
+console.log(readUser);
+```
+
+## Memory Allocation Strategies
+
+Sia provides different allocation strategies for different use cases:
+
+<Tabs>
+  <Tab title="Default (Unsafe)">
+    ```typescript
+    // Uses shared 32MB buffer - fastest, lowest memory overhead
+    const sia = new Sia();
+    ```
+    
+    Best for: High-frequency, short-lived serializations
+  </Tab>
+  
+  <Tab title="Safe Allocation">
+    ```typescript
+    // Allocates dedicated buffer - safe for concurrent use
+    const sia = Sia.alloc(1024); // 1KB buffer
+    ```
+    
+    Best for: Long-lived instances, concurrent operations
+  </Tab>
+  
+  <Tab title="Unsafe Allocation">
+    ```typescript
+    // Allocates from shared pool - fast but requires care
+    const sia = Sia.allocUnsafe(512);
+    ```
+    
+    Best for: Maximum performance when you control the lifecycle
+  </Tab>
+</Tabs>
+
+<Info>
+  Learn more about memory management strategies in the [Memory Management Guide](/guides/memory-management).
+</Info>
+
+## Error Handling
+
+Sia throws errors when operations fail. Always handle potential errors:
+
+```typescript
+try {
+  const sia = new Sia(new Uint8Array(10));
+  
+  // This will throw if we try to read beyond the buffer
+  sia.seek(9);
+  const value = sia.readUInt32(); // Error: Not enough data
+} catch (error) {
+  console.error("Serialization error:", error.message);
+}
+```
+
+Common errors:
+- **"Not enough data to read X"**: Trying to read beyond available data
+- **"Buffer overflow"**: Trying to write beyond buffer capacity
+- **"BigInt too large"**: BigInt exceeds 255 bytes
+
+## Best Practices
 
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Match Read/Write Types" icon="equals">
+    Always use matching data types for serialization and deserialization.
+  </Card>
+  <Card title="Version Your Schema" icon="code-branch">
+    Include a version number to handle schema changes gracefully.
+  </Card>
+  <Card title="Choose Appropriate Sizes" icon="ruler">
+    Use the smallest integer type that fits your data (UInt8 vs UInt32).
+  </Card>
+  <Card title="Reuse Instances" icon="recycle">
+    For high-frequency operations, reuse Sia instances with `seek(0)`.
+  </Card>
 </CardGroup>
 
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
+## Common Patterns
+
+### Versioned Messages
+
+```typescript
+const VERSION = 1;
+
+// Serialize with version
+const sia = new Sia();
+sia.addUInt8(VERSION);
+sia.addString8("Hello, World!");
+
+// Deserialize with version check
+const reader = new Sia(sia.toUint8Array());
+const version = reader.readUInt8();
+
+if (version !== VERSION) {
+  throw new Error(`Unsupported version: ${version}`);
+}
+
+const message = reader.readString8();
+```
+
+### Zero-Copy Reading
+
+```typescript
+// Use asReference=true to avoid copying data
+const sia = new Sia();
+sia.addByteArray32(largeData);
+
+sia.seek(0);
+const ref = sia.readByteArray32(true); // Returns reference to buffer
+// ⚠️ Don't modify `ref` - it points to the internal buffer
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Core Concepts" icon="book-open" href="/core/buffer-management">
+    Learn about buffer management, serialization, and deserialization in depth
+  </Card>
+  <Card title="API Reference" icon="code" href="/api/sia-class">
+    Explore the complete API documentation for all methods
+  </Card>
+  <Card title="Data Types Guide" icon="database" href="/guides/data-types">
+    Understand all available data types and when to use each
+  </Card>
+  <Card title="Performance Tips" icon="gauge-high" href="/guides/performance">
+    Optimize your serialization for maximum performance
+  </Card>
+</CardGroup>

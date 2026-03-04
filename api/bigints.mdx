@@ -1,0 +1,233 @@
+---
+title: "BigInt Methods"
+description: "Methods for serializing and deserializing arbitrarily large integers"
+---
+
+## Overview
+
+Sia provides methods for working with JavaScript BigInt values, which can represent arbitrarily large integers beyond the safe integer range of regular numbers (±2^53 - 1).
+
+BigInts are serialized as byte arrays with an 8-bit length prefix, using hexadecimal encoding.
+
+## Methods
+
+### `addBigInt(n: bigint)`
+
+Adds a BigInt value to the buffer. The BigInt is converted to a hexadecimal byte array and stored with an 8-bit length prefix.
+
+<ParamField path="n" type="bigint" required>
+  The BigInt value to serialize. Must encode to 255 bytes or less.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+**Throws:** Error if the BigInt requires more than 255 bytes to encode.
+
+<Warning>
+The current implementation uses an 8-bit length prefix, limiting BigInt values to 255 bytes (2040 bits). This is sufficient for most use cases but will throw an error for extremely large values.
+</Warning>
+
+### `readBigInt()`
+
+Reads a BigInt value from the current offset. Reads the 8-bit length prefix, then decodes the byte array back to a BigInt.
+
+**Returns:** `bigint` - The deserialized BigInt value.
+
+**Throws:** Error if there is insufficient data to read.
+
+## Examples
+
+### Basic Usage
+
+```typescript
+const sia = new Sia();
+const bigIntValue = BigInt("123456789012345678901234567890");
+
+sia.addBigInt(bigIntValue);
+sia.seek(0);
+const result = sia.readBigInt();
+
+console.log(result); // 123456789012345678901234567890n
+console.log(result === bigIntValue); // true
+```
+
+### Large Numbers Beyond Number.MAX_SAFE_INTEGER
+
+```typescript
+const sia = new Sia();
+
+// Regular numbers lose precision beyond MAX_SAFE_INTEGER
+const maxSafe = Number.MAX_SAFE_INTEGER; // 9007199254740991
+const beyondSafe = BigInt("9007199254740992000000000000000");
+
+sia.addBigInt(beyondSafe);
+sia.seek(0);
+const result = sia.readBigInt();
+
+console.log(result); // 9007199254740992000000000000000n
+console.log(result === beyondSafe); // true - Exact precision maintained
+```
+
+### Working with Cryptographic Values
+
+```typescript
+const sia = new Sia();
+
+// 256-bit cryptographic value (typical for hashes/keys)
+const hash = BigInt(
+  "0x" +
+  "115792089237316195423570985008687907853269984665640564039457584007913129639935"
+);
+
+sia.addBigInt(hash);
+sia.seek(0);
+const decoded = sia.readBigInt();
+
+console.log(decoded === hash); // true
+```
+
+### Arrays of BigInts
+
+```typescript
+const sia = new Sia();
+const bigInts = [
+  BigInt("12345678901234567890"),
+  BigInt("98765432109876543210"),
+  BigInt("11111111111111111111"),
+];
+
+// Serialize array of BigInts
+sia.addArray8(bigInts, (s, value) => s.addBigInt(value));
+
+// Deserialize array of BigInts
+sia.seek(0);
+const result = sia.readArray8((s) => s.readBigInt());
+
+console.log(result);
+// [
+//   12345678901234567890n,
+//   98765432109876543210n,
+//   11111111111111111111n
+// ]
+```
+
+### Complex Object with BigInt
+
+```typescript
+interface Transaction {
+  id: number;
+  amount: bigint;
+  timestamp: bigint;
+  from: string;
+}
+
+const sia = new Sia();
+const tx: Transaction = {
+  id: 12345,
+  amount: BigInt("1000000000000000000"), // 1 ETH in wei
+  timestamp: BigInt(Date.now()),
+  from: "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb",
+};
+
+// Serialize transaction
+sia.addUInt32(tx.id);
+sia.addBigInt(tx.amount);
+sia.addBigInt(tx.timestamp);
+sia.addString8(tx.from);
+
+// Deserialize transaction
+sia.seek(0);
+const loaded: Transaction = {
+  id: sia.readUInt32(),
+  amount: sia.readBigInt(),
+  timestamp: sia.readBigInt(),
+  from: sia.readString8(),
+};
+
+console.log(loaded);
+```
+
+## Storage Format
+
+BigInts are stored using the following format:
+
+1. **Length prefix**: 1 byte (uint8) indicating the number of bytes in the hex representation
+2. **Hex bytes**: Variable-length byte array containing the BigInt in hexadecimal format
+
+```typescript
+// Example: BigInt(255) is stored as:
+// [1, 255] - 1 byte length, 1 byte for value FF
+
+// Example: BigInt(65535) is stored as:
+// [2, 255, 255] - 1 byte length, 2 bytes for value FFFF
+```
+
+## Size Limitations
+
+<Info>
+The 255-byte limit allows for BigInt values up to:
+- **Bytes**: 255
+- **Bits**: 2040
+- **Decimal digits**: ~614 digits
+- **Hex digits**: 510
+
+This is sufficient for most practical applications including:
+- 256-bit cryptographic keys
+- 512-bit hash values
+- Large financial calculations
+- Blockchain values
+</Info>
+
+### Handling Size Errors
+
+```typescript
+const sia = new Sia();
+
+// This BigInt is too large (> 255 bytes)
+const hugeBigInt = BigInt("0x" + "ff".repeat(256));
+
+try {
+  sia.addBigInt(hugeBigInt);
+} catch (error) {
+  console.error(error.message);
+  // "BigInt too large for this simple implementation"
+}
+```
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Use for Precision" icon="calculator">
+    Use BigInt when you need exact integer precision beyond ±2^53 - 1, such as in financial or cryptographic applications.
+  </Card>
+  
+  <Card title="Validate Size" icon="ruler">
+    If you're working with potentially large values, validate the size before serialization to avoid runtime errors.
+  </Card>
+  
+  <Card title="Consider Alternatives" icon="lightbulb">
+    For values that fit in 64-bit integers, use `addInt64`/`addUInt64` for better performance and smaller size.
+  </Card>
+  
+  <Card title="Blockchain Integration" icon="link">
+    Perfect for blockchain applications where values like wei amounts or block numbers can exceed Number.MAX_SAFE_INTEGER.
+  </Card>
+</CardGroup>
+
+## When to Use BigInt vs 64-bit Integers
+
+```typescript
+// Use regular 64-bit integers when values fit in Number.MAX_SAFE_INTEGER
+const smallValue = 1234567890; // Fits in 64-bit
+sia.addUInt64(smallValue); // More efficient
+
+// Use BigInt when values exceed MAX_SAFE_INTEGER or need arbitrary precision
+const largeValue = BigInt("12345678901234567890123456");
+sia.addBigInt(largeValue); // Required for this size
+
+// Use BigInt for cryptographic operations
+const privateKey = BigInt(
+  "0x" + "A1B2C3D4E5F6".repeat(10)
+);
+sia.addBigInt(privateKey); // Maintains full precision
+```

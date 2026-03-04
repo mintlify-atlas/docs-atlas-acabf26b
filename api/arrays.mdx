@@ -1,0 +1,271 @@
+---
+title: "Array Methods"
+description: "Methods for serializing and deserializing arrays of complex types"
+---
+
+## Overview
+
+Sia provides generic array methods that allow you to serialize and deserialize arrays of any type by providing custom serialization/deserialization functions. These methods automatically handle the array length prefix.
+
+## Writing Arrays
+
+### `addArray8<T>(arr: T[], fn: (s: Sia, item: T) => void)`
+
+Serializes an array with an 8-bit length prefix (max 255 elements).
+
+<ParamField path="arr" type="T[]" required>
+  The array to serialize.
+</ParamField>
+
+<ParamField path="fn" type="(s: Sia, item: T) => void" required>
+  A function that serializes each array element. Receives the Sia instance and the current item.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+```typescript
+const sia = new Sia();
+const numbers = [1, 2, 3, 255];
+sia.addArray8(numbers, (s, n) => s.addUInt8(n));
+```
+
+### `addArray16<T>(arr: T[], fn: (s: Sia, item: T) => void)`
+
+Serializes an array with a 16-bit length prefix (max 65535 elements).
+
+<ParamField path="arr" type="T[]" required>
+  The array to serialize.
+</ParamField>
+
+<ParamField path="fn" type="(s: Sia, item: T) => void" required>
+  A function that serializes each array element.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+```typescript
+const sia = new Sia();
+const numbers = [1000, 2000, 3000, 65535];
+sia.addArray16(numbers, (s, n) => s.addUInt16(n));
+```
+
+### `addArray32<T>(arr: T[], fn: (s: Sia, item: T) => void)`
+
+Serializes an array with a 32-bit length prefix (max 4294967295 elements).
+
+<ParamField path="arr" type="T[]" required>
+  The array to serialize.
+</ParamField>
+
+<ParamField path="fn" type="(s: Sia, item: T) => void" required>
+  A function that serializes each array element.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+```typescript
+const sia = new Sia();
+const numbers = [100000, 200000, 300000, 4294967295];
+sia.addArray32(numbers, (s, n) => s.addUInt32(n));
+```
+
+### `addArray64<T>(arr: T[], fn: (s: Sia, item: T) => void)`
+
+Serializes an array with a 64-bit length prefix.
+
+<ParamField path="arr" type="T[]" required>
+  The array to serialize.
+</ParamField>
+
+<ParamField path="fn" type="(s: Sia, item: T) => void" required>
+  A function that serializes each array element.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+```typescript
+const sia = new Sia();
+const numbers = [9007199254740991, 1234567890123456];
+sia.addArray64(numbers, (s, n) => s.addUInt64(n));
+```
+
+## Reading Arrays
+
+### `readArray8<T>(fn: (s: Sia) => T)`
+
+Deserializes an array with an 8-bit length prefix.
+
+<ParamField path="fn" type="(s: Sia) => T" required>
+  A function that deserializes each array element. Receives the Sia instance and should return the deserialized item.
+</ParamField>
+
+**Returns:** `T[]` - The deserialized array.
+
+```typescript
+const sia = new Sia();
+const numbers = [1, 2, 3, 255];
+sia.addArray8(numbers, (s, n) => s.addUInt8(n));
+sia.seek(0);
+const result = sia.readArray8((s) => s.readUInt8());
+// result equals [1, 2, 3, 255]
+```
+
+### `readArray16<T>(fn: (s: Sia) => T)`
+
+Deserializes an array with a 16-bit length prefix.
+
+<ParamField path="fn" type="(s: Sia) => T" required>
+  A function that deserializes each array element.
+</ParamField>
+
+**Returns:** `T[]` - The deserialized array.
+
+```typescript
+const sia = new Sia();
+const numbers = [1000, 2000, 3000, 65535];
+sia.addArray16(numbers, (s, n) => s.addUInt16(n));
+sia.seek(0);
+const result = sia.readArray16((s) => s.readUInt16());
+// result equals [1000, 2000, 3000, 65535]
+```
+
+### `readArray32<T>(fn: (s: Sia) => T)`
+
+Deserializes an array with a 32-bit length prefix.
+
+<ParamField path="fn" type="(s: Sia) => T" required>
+  A function that deserializes each array element.
+</ParamField>
+
+**Returns:** `T[]` - The deserialized array.
+
+```typescript
+const sia = new Sia();
+const numbers = [100000, 200000, 300000, 4294967295];
+sia.addArray32(numbers, (s, n) => s.addUInt32(n));
+sia.seek(0);
+const result = sia.readArray32((s) => s.readUInt32());
+// result equals [100000, 200000, 300000, 4294967295]
+```
+
+### `readArray64<T>(fn: (s: Sia) => T)`
+
+Deserializes an array with a 64-bit length prefix.
+
+<ParamField path="fn" type="(s: Sia) => T" required>
+  A function that deserializes each array element.
+</ParamField>
+
+**Returns:** `T[]` - The deserialized array.
+
+```typescript
+const sia = new Sia();
+const numbers = [9007199254740991, 1234567890123456];
+sia.addArray64(numbers, (s, n) => s.addUInt64(n));
+sia.seek(0);
+const result = sia.readArray64((s) => s.readUInt64());
+// result equals [9007199254740991, 1234567890123456]
+```
+
+## Advanced Examples
+
+### Arrays of Strings
+
+```typescript
+const sia = new Sia();
+const fruits = ["apple", "banana", "cherry"];
+
+// Serialize array of strings
+sia.addArray8(fruits, (s, fruit) => s.addString8(fruit));
+
+// Deserialize array of strings
+sia.seek(0);
+const result = sia.readArray8((s) => s.readString8());
+console.log(result); // ["apple", "banana", "cherry"]
+```
+
+### Arrays of Complex Objects
+
+```typescript
+interface Person {
+  name: string;
+  age: number;
+  active: boolean;
+}
+
+const sia = new Sia();
+const people: Person[] = [
+  { name: "Alice", age: 30, active: true },
+  { name: "Bob", age: 25, active: false },
+];
+
+// Serialize array of objects
+sia.addArray8(people, (s, person) => {
+  s.addString8(person.name);
+  s.addUInt8(person.age);
+  s.addBool(person.active);
+});
+
+// Deserialize array of objects
+sia.seek(0);
+const result = sia.readArray8((s): Person => ({
+  name: s.readString8(),
+  age: s.readUInt8(),
+  active: s.readBool(),
+}));
+
+console.log(result);
+// [
+//   { name: "Alice", age: 30, active: true },
+//   { name: "Bob", age: 25, active: false }
+// ]
+```
+
+### Nested Arrays
+
+```typescript
+const sia = new Sia();
+const matrix = [
+  [1, 2, 3],
+  [4, 5, 6],
+  [7, 8, 9],
+];
+
+// Serialize nested array
+sia.addArray8(matrix, (s, row) => {
+  s.addArray8(row, (s2, num) => s2.addUInt8(num));
+});
+
+// Deserialize nested array
+sia.seek(0);
+const result = sia.readArray8((s) => 
+  s.readArray8((s2) => s2.readUInt8())
+);
+
+console.log(result);
+// [
+//   [1, 2, 3],
+//   [4, 5, 6],
+//   [7, 8, 9]
+// ]
+```
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Choose the Right Size" icon="ruler">
+    Use `addArray8` for small arrays (< 256 items), `addArray16` for medium arrays (< 65K items), and `addArray32` for large arrays.
+  </Card>
+  
+  <Card title="Consistent Functions" icon="code">
+    Ensure your serialization and deserialization functions are symmetric - they must write and read data in the same order.
+  </Card>
+  
+  <Card title="Type Safety" icon="shield">
+    Use TypeScript generics to maintain type safety when working with complex objects.
+  </Card>
+  
+  <Card title="Error Handling" icon="triangle-exclamation">
+    Wrap deserialization in try-catch blocks to handle corrupted or insufficient data gracefully.
+  </Card>
+</CardGroup>

@@ -1,0 +1,288 @@
+---
+title: Buffer Management
+description: Understanding how Sia manages memory buffers and allocations
+---
+
+## Overview
+
+Sia uses an efficient buffer management system built on top of JavaScript's `Uint8Array` and `DataView` APIs. The library provides both safe and unsafe buffer allocation strategies to optimize for different use cases.
+
+## The Buffer Class
+
+At the core of Sia's buffer management is the `Buffer` class, which provides fundamental operations for working with byte arrays:
+
+```typescript
+export class Buffer {
+  public size: number;        // Total buffer size
+  public content: Uint8Array; // The underlying byte array
+  public offset: number;      // Current read/write position
+  public dataView: DataView;  // For efficient binary operations
+
+  constructor(uint8Array: Uint8Array) {
+    this.size = uint8Array.length;
+    this.content = uint8Array;
+    this.offset = 0;
+    this.dataView = new DataView(
+      uint8Array.buffer,
+      uint8Array.byteOffset,
+      uint8Array.byteLength,
+    );
+  }
+}
+```
+
+### Key Properties
+
+<ParamField path="size" type="number">
+  The total capacity of the buffer in bytes
+</ParamField>
+
+<ParamField path="content" type="Uint8Array">
+  The underlying byte array that stores the actual data
+</ParamField>
+
+<ParamField path="offset" type="number">
+  The current position in the buffer for reading or writing operations
+</ParamField>
+
+<ParamField path="dataView" type="DataView">
+  A DataView wrapper that enables efficient reading and writing of multi-byte numeric values
+</ParamField>
+
+## Buffer Allocation Strategies
+
+Sia provides three different ways to allocate buffers, each optimized for specific use cases:
+
+### 1. Default Allocation (Unsafe)
+
+When you create a Sia instance without parameters, it uses a global shared buffer:
+
+```typescript
+const sia = new Sia();
+```
+
+This leverages a 32MB global shared buffer for maximum performance:
+
+```typescript
+const GLOBAL_SHARED_UNSAFE_BUFFER = {
+  buffer: new Uint8Array(32 * 1024 * 1024),
+  offset: 0,
+};
+```
+
+<Warning>
+  The global shared buffer is reused across instances and wraps around when full. This is extremely fast but requires careful management to avoid overwriting data.
+</Warning>
+
+### 2. Safe Allocation
+
+For dedicated, isolated buffers, use `Sia.alloc()`:
+
+```typescript
+const sia = Sia.alloc(1024); // Allocate 1KB dedicated buffer
+```
+
+This creates a new `Uint8Array` exclusively for this Sia instance.
+
+### 3. Unsafe Allocation
+
+For performance-critical scenarios where you need a temporary buffer, use `allocUnsafe()`:
+
+```typescript
+const sia = Sia.allocUnsafe(512);
+```
+
+This method:
+- Uses the global shared buffer
+- Wraps around to the beginning when space runs out
+- Provides maximum performance with minimal allocation overhead
+
+```typescript
+static allocUnsafe(size: number): Sia {
+  const begin =
+    GLOBAL_SHARED_UNSAFE_BUFFER.offset + size >
+    GLOBAL_SHARED_UNSAFE_BUFFER.buffer.length
+      ? 0
+      : GLOBAL_SHARED_UNSAFE_BUFFER.offset;
+
+  const subarray = GLOBAL_SHARED_UNSAFE_BUFFER.buffer.subarray(
+    begin,
+    begin + size,
+  );
+
+  return new Sia(subarray);
+}
+```
+
+## Memory Operations
+
+### Writing Data
+
+The Buffer class provides low-level methods for writing data:
+
+```typescript
+// Add a Uint8Array to the buffer
+add(data: Uint8Array) {
+  if (this.offset + data.length > this.size) {
+    throw new Error("Buffer overflow");
+  }
+  this.content.set(data, this.offset);
+  this.offset += data.length;
+}
+
+// Add a single byte
+addOne(data: number) {
+  if (this.offset + 1 > this.size) {
+    throw new Error("Buffer overflow");
+  }
+  this.content[this.offset] = data;
+  this.offset++;
+}
+```
+
+<Info>
+  Both methods automatically update the `offset` to track the current write position and include overflow protection.
+</Info>
+
+### Offset Management
+
+Control your position in the buffer with these methods:
+
+```typescript
+// Jump to a specific position
+sia.seek(100);
+
+// Skip forward by N bytes
+sia.skip(20);
+```
+
+**Example:**
+
+```typescript
+const sia = Sia.alloc(1024);
+sia.addUInt32(42);        // Writes at offset 0
+console.log(sia.offset);  // 4
+
+sia.seek(0);              // Reset to beginning
+sia.skip(2);              // Move to offset 2
+sia.addUInt16(100);       // Writes at offset 2
+```
+
+### Extracting Data
+
+Get the written data as a `Uint8Array`:
+
+```typescript
+// Create a copy of the data from 0 to current offset
+const data = sia.toUint8Array();
+
+// Get a reference (no copy, more efficient)
+const dataRef = sia.toUint8ArrayReference();
+
+// Extract a specific range
+const slice = sia.slice(10, 50);
+```
+
+<Warning>
+  `toUint8ArrayReference()` returns a view into the original buffer. Modifications will affect the underlying buffer. Use `toUint8Array()` when you need an independent copy.
+</Warning>
+
+## Memory Safety
+
+Sia's buffer system includes several safety features:
+
+### Overflow Protection
+
+All write operations check for buffer overflow:
+
+```typescript
+const sia = Sia.alloc(4);
+try {
+  sia.addUInt32(100);  // OK
+  sia.addUInt32(200);  // Throws: Buffer overflow
+} catch (error) {
+  console.error(error.message);
+}
+```
+
+### Subarray Boundaries
+
+When working with subarrays, Sia respects boundaries and won't write outside allocated regions:
+
+```typescript
+const byteArray = new Uint8Array(8).fill(0x1);
+const sub = byteArray.subarray(4);  // Last 4 bytes only
+const sia = new Sia(sub);
+
+sia.addUInt32(1);
+
+// The first 4 bytes remain untouched
+const untouched = byteArray.slice(0, 4);
+console.log(untouched);  // [1, 1, 1, 1]
+```
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Use alloc() for long-lived data" icon="shield-check">
+    When data needs to persist or be passed around, use `Sia.alloc()` to ensure isolation
+  </Card>
+  
+  <Card title="Use allocUnsafe() for temporary buffers" icon="gauge-high">
+    For short-lived serialization operations, `allocUnsafe()` provides maximum performance
+  </Card>
+  
+  <Card title="Reset offset before reading" icon="rotate-left">
+    Always call `seek(0)` before reading data you just wrote
+  </Card>
+  
+  <Card title="Monitor buffer size" icon="chart-line">
+    Keep track of your data size to choose appropriate buffer allocations
+  </Card>
+</CardGroup>
+
+## Example: Complete Buffer Workflow
+
+```typescript
+// Allocate a dedicated buffer
+const sia = Sia.alloc(256);
+
+// Write some data
+sia.addString8("Hello, World!");
+sia.addUInt32(42);
+sia.addBool(true);
+
+console.log(`Bytes written: ${sia.offset}`);
+
+// Extract the data
+const serialized = sia.toUint8Array();
+
+// Create a new Sia instance for reading
+const reader = new Sia(serialized);
+const message = reader.readString8();
+const number = reader.readUInt32();
+const flag = reader.readBool();
+
+console.log({ message, number, flag });
+// { message: "Hello, World!", number: 42, flag: true }
+```
+
+## Performance Considerations
+
+<Steps>
+  <Step title="Choose the right allocation method">
+    Use `allocUnsafe()` for temporary operations, `alloc()` for persistent data
+  </Step>
+  
+  <Step title="Reuse buffers when possible">
+    Instead of creating new buffers, reset the offset with `seek(0)` and reuse
+  </Step>
+  
+  <Step title="Use references over copies">
+    When reading, use the `asReference` parameter in read methods to avoid unnecessary copies
+  </Step>
+  
+  <Step title="Pre-allocate appropriate sizes">
+    Avoid buffer overflow errors by estimating your data size upfront
+  </Step>
+</Steps>

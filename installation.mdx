@@ -1,0 +1,208 @@
+---
+title: Installation
+description: Install the Sia serialization library in your JavaScript or TypeScript project
+---
+
+# Installation
+
+Get started with Sia by installing it in your project using your preferred package manager.
+
+## Package Managers
+
+Sia is published to npm as `@timeleap/sia` and can be installed using any JavaScript package manager:
+
+<CodeGroup>
+
+```bash npm
+npm install @timeleap/sia
+```
+
+```bash yarn
+yarn add @timeleap/sia
+```
+
+```bash pnpm
+pnpm add @timeleap/sia
+```
+
+</CodeGroup>
+
+<Info>
+The package includes TypeScript type definitions out of the box, so no additional `@types` package is needed.
+</Info>
+
+## Package Information
+
+- **Package Name**: `@timeleap/sia`
+- **Current Version**: `2.2.2`
+- **License**: ISC
+- **TypeScript Support**: Built-in type definitions
+- **Module Type**: ES Module (ESM)
+
+## Dependencies
+
+Sia has minimal dependencies to keep your bundle size small:
+
+- **Production**: `utfz-lib` (^0.2.0) - UTF-8 encoding optimization
+- **Peer Dependencies**: None
+
+<Note>
+Sia is designed to be lightweight with only one production dependency for optimized UTF-8 string handling.
+</Note>
+
+## Requirements
+
+### Runtime Environment
+
+Sia works in any JavaScript environment that supports:
+
+- **ES Modules**: The package is distributed as an ES module
+- **Typed Arrays**: `Uint8Array`, `DataView`
+- **TextEncoder/TextDecoder**: Standard text encoding APIs
+
+### Supported Platforms
+
+- **Node.js**: 16.x or higher (ES module support required)
+- **Browsers**: All modern browsers (Chrome, Firefox, Safari, Edge)
+- **Deno**: Native support for ES modules
+- **Bun**: Full compatibility
+
+## Verifying Installation
+
+After installation, verify that Sia is working correctly:
+
+```typescript
+import { Sia } from "@timeleap/sia";
+
+// Create a new Sia instance
+const sia = new Sia();
+
+// Add some data
+sia.addString8("Hello, Sia!");
+
+// Verify content was added
+console.log(sia.content.length); // Should output a positive number
+console.log("Sia is installed and working!");
+```
+
+<Steps>
+
+<Step title="Create a test file">
+Create a file named `test-sia.ts` or `test-sia.js` in your project
+</Step>
+
+<Step title="Import and use Sia">
+Copy the verification code above into your test file
+</Step>
+
+<Step title="Run the test">
+Execute the file using Node.js or your runtime:
+```bash
+node test-sia.js
+# or with TypeScript
+ts-node test-sia.ts
+# or with tsx
+tsx test-sia.ts
+```
+</Step>
+
+<Step title="Confirm output">
+You should see the content length and success message printed to the console
+</Step>
+
+</Steps>
+
+## TypeScript Configuration
+
+If you're using TypeScript, ensure your `tsconfig.json` is configured for ES modules:
+
+```json tsconfig.json
+{
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "node",
+    "target": "ES2020",
+    "lib": ["ES2020"],
+    "esModuleInterop": true,
+    "skipLibCheck": true
+  }
+}
+```
+
+<Warning>
+Sia uses ES module syntax (`import`/`export`). If you're using CommonJS (`require`), you'll need to use dynamic imports or configure your project for ES modules.
+</Warning>
+
+## Build Configuration
+
+### Using with Bundlers
+
+Sia works seamlessly with modern bundlers:
+
+#### Webpack
+
+```javascript webpack.config.js
+module.exports = {
+  // ... other config
+  resolve: {
+    extensions: ['.ts', '.js'],
+  },
+};
+```
+
+#### Vite
+
+No additional configuration needed - Vite handles ES modules natively.
+
+#### esbuild
+
+```bash
+esbuild app.ts --bundle --format=esm --outfile=out.js
+```
+
+## Next Steps
+
+Now that you have Sia installed, you're ready to start serializing data!
+
+<Card title="Quick Start Guide" icon="rocket" href="/quickstart">
+  Learn how to use Sia with practical examples and real code
+</Card>
+
+## Troubleshooting
+
+### Module Not Found Error
+
+If you encounter a "module not found" error:
+
+1. Ensure you're using the correct import syntax:
+   ```typescript
+   import { Sia } from "@timeleap/sia";
+   ```
+
+2. Verify the package is installed in `node_modules`:
+   ```bash
+   ls node_modules/@timeleap/sia
+   ```
+
+3. Clear your package manager cache and reinstall:
+   ```bash
+   rm -rf node_modules package-lock.json
+   npm install
+   ```
+
+### TypeScript Errors
+
+If TypeScript can't find type definitions:
+
+1. Check that the package includes types:
+   ```bash
+   ls node_modules/@timeleap/sia/dist/index.d.ts
+   ```
+
+2. Ensure `moduleResolution` is set to `"node"` in `tsconfig.json`
+
+3. Try restarting your TypeScript language server
+
+<Info>
+For additional help, check the [GitHub repository](https://github.com/TimeleapLabs/ts-sia) or consult the [official Timeleap documentation](https://timeleap.swiss/docs/products/sia).
+</Info>

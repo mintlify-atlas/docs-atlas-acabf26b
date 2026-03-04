@@ -1,0 +1,445 @@
+---
+title: Data Types Guide
+description: Comprehensive guide to all supported data types in Sia and when to use each one
+---
+
+Sia provides a rich set of data types for efficient binary serialization. This guide covers all supported types, their characteristics, and when to use each.
+
+## Integer Types
+
+Sia supports both signed and unsigned integers in 8, 16, 32, and 64-bit sizes.
+
+### 8-bit Integers
+
+**UInt8** - Unsigned 8-bit integer (0 to 255)
+
+```typescript
+const sia = new Sia();
+sia.addUInt8(255);
+sia.seek(0);
+const value = sia.readUInt8(); // 255
+```
+
+**Int8** - Signed 8-bit integer (-128 to 127)
+
+```typescript
+const sia = new Sia();
+sia.addInt8(-120);
+sia.seek(0);
+const value = sia.readInt8(); // -120
+```
+
+**When to use:**
+- Small numeric values (flags, counts, status codes)
+- Maximum space efficiency for small numbers
+- Single byte values
+
+### 16-bit Integers
+
+**UInt16** - Unsigned 16-bit integer (0 to 65,535)
+
+```typescript
+const sia = new Sia();
+sia.addUInt16(65535);
+sia.seek(0);
+const value = sia.readUInt16(); // 65535
+```
+
+**Int16** - Signed 16-bit integer (-32,768 to 32,767)
+
+```typescript
+const sia = new Sia();
+sia.addInt16(-32768);
+sia.seek(0);
+const value = sia.readInt16(); // -32768
+```
+
+**When to use:**
+- Port numbers, small IDs
+- Moderate-sized counters
+- Coordinates in limited ranges
+
+### 32-bit Integers
+
+**UInt32** - Unsigned 32-bit integer (0 to 4,294,967,295)
+
+```typescript
+const sia = new Sia();
+sia.addUInt32(4294967295);
+sia.seek(0);
+const value = sia.readUInt32(); // 4294967295
+```
+
+**Int32** - Signed 32-bit integer (-2,147,483,648 to 2,147,483,647)
+
+```typescript
+const sia = new Sia();
+sia.addInt32(-2147483648);
+sia.seek(0);
+const value = sia.readInt32(); // -2147483648
+```
+
+**When to use:**
+- Standard integer values
+- Timestamps (Unix epoch seconds)
+- Large counters and IDs
+- File sizes (under 4GB)
+
+### 64-bit Integers
+
+**UInt64** - Unsigned 64-bit integer (0 to 2^53-1 safe in JavaScript)
+
+```typescript
+const sia = new Sia();
+const value = Number.MAX_SAFE_INTEGER; // 2^53 - 1
+sia.addUInt64(value);
+sia.seek(0);
+const result = sia.readUInt64(); // 9007199254740991
+```
+
+**Int64** - Signed 64-bit integer (-(2^53-1) to 2^53-1 safe in JavaScript)
+
+```typescript
+const sia = new Sia();
+const value = Number.MIN_SAFE_INTEGER; // -(2^53 - 1)
+sia.addInt64(value);
+sia.seek(0);
+const result = sia.readInt64();
+```
+
+**When to use:**
+- Timestamps in milliseconds
+- Large file sizes
+- Database IDs
+- High-precision counters
+
+**Important:** JavaScript's `Number` type can only safely represent integers up to 2^53-1. For larger values, use BigInt.
+
+## BigInt Type
+
+For integers larger than JavaScript's safe integer range, Sia supports BigInt.
+
+```typescript
+const sia = new Sia();
+const bigIntValue = BigInt("123456789012345678901234567890");
+sia.addBigInt(bigIntValue);
+sia.seek(0);
+const result = sia.readBigInt(); // 123456789012345678901234567890n
+```
+
+**Limitations:**
+- Maximum 255 bytes (2,040 bits)
+- Stored as byte array with length prefix
+
+**When to use:**
+- Cryptographic values
+- Very large numeric identifiers
+- Financial calculations requiring precision beyond 2^53
+
+## Boolean Type
+
+Booleans are stored as a single byte (0 for false, 1 for true).
+
+```typescript
+const sia = new Sia();
+sia.addBool(true);
+sia.addBool(false);
+sia.seek(0);
+const first = sia.readBool();  // true
+const second = sia.readBool(); // false
+```
+
+**When to use:**
+- Feature flags
+- Status indicators
+- Binary state
+
+## String Types
+
+Sia provides multiple string encoding options optimized for different use cases.
+
+### ASCII Strings
+
+Optimized for ASCII-only content (single byte per character).
+
+```typescript
+const sia = new Sia();
+sia.addAscii("Hello, World!");
+sia.seek(0);
+const str = sia.readAscii(); // "Hello, World!"
+```
+
+**Format:** 1 byte length + ASCII bytes
+**Max length:** 255 characters
+
+**When to use:**
+- English-only text
+- Identifiers, tokens, codes
+- Maximum space efficiency for ASCII
+- URLs, email addresses
+
+### UTFZ Strings
+
+Compressed UTF-8 encoding using the `utfz-lib` library.
+
+```typescript
+const sia = new Sia();
+sia.addUtfz("Hello, 世界!");
+sia.seek(0);
+const str = sia.readUtfz();
+```
+
+**Format:** 1 byte compressed length + compressed UTF-8 bytes
+**Max length:** 255 bytes (compressed)
+
+**When to use:**
+- Unicode content with good compression ratio
+- Short multilingual strings
+- Space-optimized text
+
+### Standard UTF-8 Strings
+
+Sia provides four variants based on maximum length:
+
+**String8** - Up to 255 bytes
+
+```typescript
+const sia = new Sia();
+sia.addString8("Short text");
+sia.seek(0);
+const str = sia.readString8();
+```
+
+**String16** - Up to 65,535 bytes
+
+```typescript
+const sia = new Sia();
+sia.addString16("Longer text...");
+sia.seek(0);
+const str = sia.readString16();
+```
+
+**String32** - Up to 4,294,967,295 bytes
+
+```typescript
+const sia = new Sia();
+sia.addString32("Very long text...");
+sia.seek(0);
+const str = sia.readString32();
+```
+
+**String64** - Up to 2^53-1 bytes (JavaScript safe integer limit)
+
+```typescript
+const sia = new Sia();
+sia.addString64("Extremely long text...");
+sia.seek(0);
+const str = sia.readString64();
+```
+
+**When to use each:**
+- **String8**: Short strings (usernames, tags)
+- **String16**: Medium text (descriptions, comments)
+- **String32**: Large text (documents, articles)
+- **String64**: Massive text (books, datasets)
+
+## Byte Array Types
+
+For raw binary data, Sia provides byte array types with different length prefixes.
+
+### ByteArray8
+
+Up to 255 bytes with 1-byte length prefix.
+
+```typescript
+const sia = new Sia();
+const data = new Uint8Array([1, 2, 3, 4, 5]);
+sia.addByteArray8(data);
+sia.seek(0);
+const result = sia.readByteArray8();
+```
+
+### ByteArray16, ByteArray32, ByteArray64
+
+Similar to strings, these support progressively larger sizes.
+
+```typescript
+// ByteArray16: up to 65,535 bytes
+sia.addByteArray16(data);
+const result16 = sia.readByteArray16();
+
+// ByteArray32: up to 4,294,967,295 bytes
+sia.addByteArray32(data);
+const result32 = sia.readByteArray32();
+
+// ByteArray64: up to 2^53-1 bytes
+sia.addByteArray64(data);
+const result64 = sia.readByteArray64();
+```
+
+### Memory Optimization
+
+Byte arrays can be read as references to avoid copying:
+
+```typescript
+// Copy data (safe)
+const copy = sia.readByteArray8(false);
+
+// Reference data (faster, but unsafe if buffer is reused)
+const ref = sia.readByteArray8(true);
+```
+
+**When to use:**
+- Binary data (images, files, encrypted data)
+- Hash values, signatures
+- Serialized nested structures
+- Protocol buffers, custom formats
+
+## Array Types
+
+Sia supports typed arrays with custom serialization functions.
+
+### Array8
+
+Up to 255 elements with 1-byte length prefix.
+
+```typescript
+const sia = new Sia();
+const numbers = [1, 2, 3, 255];
+
+sia.addArray8(numbers, (s, n) => s.addUInt8(n));
+sia.seek(0);
+const result = sia.readArray8(s => s.readUInt8());
+```
+
+### Array16, Array32, Array64
+
+Support progressively larger array sizes.
+
+```typescript
+// Array16: up to 65,535 elements
+const largeArray = new Array(1000).fill(0).map((_, i) => i);
+sia.addArray16(largeArray, (s, n) => s.addUInt16(n));
+sia.seek(0);
+const result = sia.readArray16(s => s.readUInt16());
+
+// Array32: up to 4,294,967,295 elements
+sia.addArray32(arr, (s, item) => s.addUInt32(item));
+
+// Array64: up to 2^53-1 elements
+sia.addArray64(arr, (s, item) => s.addUInt64(item));
+```
+
+### Complex Object Arrays
+
+Arrays work with any serializable type:
+
+```typescript
+interface User {
+  userId: string;
+  username: string;
+  email: string;
+}
+
+const users: User[] = [
+  { userId: "123", username: "alice", email: "alice@example.com" },
+  { userId: "456", username: "bob", email: "bob@example.com" },
+];
+
+sia.addArray16(users, (s, user) => {
+  s.addAscii(user.userId)
+    .addAscii(user.username)
+    .addAscii(user.email);
+});
+
+sia.seek(0);
+const decoded = sia.readArray16(s => ({
+  userId: s.readAscii(),
+  username: s.readAscii(),
+  email: s.readAscii(),
+}));
+```
+
+**When to use:**
+- **Array8**: Small lists (tags, options)
+- **Array16**: Medium collections (user lists, items)
+- **Array32**: Large datasets (logs, records)
+- **Array64**: Massive collections (analytics, bulk data)
+
+## Choosing the Right Type
+
+### Size vs. Overhead Trade-off
+
+Each type has different overhead:
+
+| Type | Length Prefix | Overhead | Max Size |
+|------|---------------|----------|----------|
+| Type8 | 1 byte | Minimal | 255 |
+| Type16 | 2 bytes | Low | 65,535 |
+| Type32 | 4 bytes | Moderate | 4,294,967,295 |
+| Type64 | 8 bytes | High | 2^53-1 |
+
+### Best Practices
+
+1. **Use the smallest type that fits your data**
+   - Saves space and improves performance
+   - Example: Use UInt8 for age, not UInt32
+
+2. **Match string encoding to content**
+   - ASCII for English-only
+   - UTFZ for compressed Unicode
+   - String8/16/32/64 for standard UTF-8
+
+3. **Choose appropriate length prefixes**
+   - String8/Array8 for most use cases
+   - Larger variants only when needed
+
+4. **Use BigInt only when necessary**
+   - Higher overhead than regular integers
+   - Required for cryptographic operations
+
+5. **Consider array size distributions**
+   - If arrays rarely exceed 255: use Array8
+   - If occasionally larger: use Array16
+   - Profile your data to choose optimally
+
+## Example: User Profile Serialization
+
+Here's a real-world example combining multiple types:
+
+```typescript
+interface UserProfile {
+  userId: string;        // UUID
+  username: string;      // ASCII
+  email: string;         // ASCII
+  avatar: string;        // URL
+  password: string;      // Hash
+  birthdate: Date;       // Timestamp
+  registeredAt: Date;    // Timestamp
+}
+
+// Serialize
+const sia = new Sia();
+sia
+  .addAscii(user.userId)                    // ASCII for UUID
+  .addAscii(user.username)                  // ASCII for username
+  .addAscii(user.email)                     // ASCII for email
+  .addAscii(user.avatar)                    // ASCII for URL
+  .addAscii(user.password)                  // ASCII for hash
+  .addInt64(user.birthdate.valueOf())       // Unix timestamp ms
+  .addInt64(user.registeredAt.valueOf());   // Unix timestamp ms
+
+// Deserialize
+sia.seek(0);
+const decoded: UserProfile = {
+  userId: sia.readAscii(),
+  username: sia.readAscii(),
+  email: sia.readAscii(),
+  avatar: sia.readAscii(),
+  password: sia.readAscii(),
+  birthdate: new Date(sia.readInt64()),
+  registeredAt: new Date(sia.readInt64()),
+};
+```
+
+This approach from `src/benchmark/tests/sia.ts:6-32` demonstrates optimal type selection for a common use case.

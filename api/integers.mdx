@@ -1,0 +1,256 @@
+---
+title: "Integer Methods"
+description: "Methods for serializing and deserializing integer values"
+---
+
+## Overview
+
+Sia provides methods for working with 8-bit, 16-bit, 32-bit, and 64-bit integers, both signed and unsigned. All integers are stored in little-endian byte order.
+
+## 8-bit Integers
+
+### `addUInt8(n: number)`
+
+Adds an unsigned 8-bit integer (0-255) to the buffer.
+
+<ParamField path="n" type="number" required>
+  An unsigned integer between 0 and 255.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+### `readUInt8()`
+
+Reads an unsigned 8-bit integer from the current offset.
+
+**Returns:** `number` - The unsigned 8-bit integer value.
+
+**Throws:** Error if there is insufficient data to read.
+
+<CodeGroup>
+```typescript Write and Read
+const sia = new Sia();
+sia.addUInt8(255);
+sia.seek(0);
+const value = sia.readUInt8(); // 255
+```
+
+```typescript Method Chaining
+const sia = new Sia();
+sia.addUInt8(10).addUInt8(20).addUInt8(30);
+sia.seek(0);
+const a = sia.readUInt8(); // 10
+const b = sia.readUInt8(); // 20
+const c = sia.readUInt8(); // 30
+```
+</CodeGroup>
+
+### `addInt8(n: number)`
+
+Adds a signed 8-bit integer (-128 to 127) to the buffer.
+
+<ParamField path="n" type="number" required>
+  A signed integer between -128 and 127.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+### `readInt8()`
+
+Reads a signed 8-bit integer from the current offset.
+
+**Returns:** `number` - The signed 8-bit integer value.
+
+**Throws:** Error if there is insufficient data to read.
+
+```typescript
+const sia = new Sia();
+sia.addInt8(-120);
+sia.seek(0);
+const value = sia.readInt8(); // -120
+```
+
+## 16-bit Integers
+
+### `addUInt16(n: number)`
+
+Adds an unsigned 16-bit integer (0-65535) to the buffer in little-endian format.
+
+<ParamField path="n" type="number" required>
+  An unsigned integer between 0 and 65535.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+### `readUInt16()`
+
+Reads an unsigned 16-bit integer from the current offset.
+
+**Returns:** `number` - The unsigned 16-bit integer value.
+
+**Throws:** Error if there is insufficient data to read.
+
+```typescript
+const sia = new Sia();
+sia.addUInt16(65535);
+sia.seek(0);
+const value = sia.readUInt16(); // 65535
+```
+
+### `addInt16(n: number)`
+
+Adds a signed 16-bit integer (-32768 to 32767) to the buffer in little-endian format.
+
+<ParamField path="n" type="number" required>
+  A signed integer between -32768 and 32767.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+### `readInt16()`
+
+Reads a signed 16-bit integer from the current offset.
+
+**Returns:** `number` - The signed 16-bit integer value.
+
+**Throws:** Error if there is insufficient data to read.
+
+```typescript
+const sia = new Sia();
+sia.addInt16(-32768);
+sia.seek(0);
+const value = sia.readInt16(); // -32768
+```
+
+## 32-bit Integers
+
+### `addUInt32(n: number)`
+
+Adds an unsigned 32-bit integer (0-4294967295) to the buffer in little-endian format.
+
+<ParamField path="n" type="number" required>
+  An unsigned integer between 0 and 4294967295.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+### `readUInt32()`
+
+Reads an unsigned 32-bit integer from the current offset.
+
+**Returns:** `number` - The unsigned 32-bit integer value.
+
+**Throws:** Error if there is insufficient data to read.
+
+```typescript
+const sia = new Sia();
+sia.addUInt32(4294967295);
+sia.seek(0);
+const value = sia.readUInt32(); // 4294967295
+```
+
+### `addInt32(n: number)`
+
+Adds a signed 32-bit integer (-2147483648 to 2147483647) to the buffer in little-endian format.
+
+<ParamField path="n" type="number" required>
+  A signed integer between -2147483648 and 2147483647.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+### `readInt32()`
+
+Reads a signed 32-bit integer from the current offset.
+
+**Returns:** `number` - The signed 32-bit integer value.
+
+**Throws:** Error if there is insufficient data to read.
+
+```typescript
+const sia = new Sia();
+sia.addInt32(-2147483648);
+sia.seek(0);
+const value = sia.readInt32(); // -2147483648
+```
+
+## 64-bit Integers
+
+<Warning>
+JavaScript numbers can only safely represent integers up to 2^53 - 1 (Number.MAX_SAFE_INTEGER). For larger values, use BigInt methods instead.
+</Warning>
+
+### `addUInt64(n: number)`
+
+Adds an unsigned 64-bit integer to the buffer in little-endian format.
+
+<ParamField path="n" type="number" required>
+  An unsigned integer. Safe up to Number.MAX_SAFE_INTEGER (2^53 - 1).
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+### `readUInt64()`
+
+Reads an unsigned 64-bit integer from the current offset.
+
+**Returns:** `number` - The unsigned 64-bit integer value.
+
+**Throws:** Error if there is insufficient data to read.
+
+```typescript
+const sia = new Sia();
+const value = Number.MAX_SAFE_INTEGER; // 2^53 - 1
+sia.addUInt64(value);
+sia.seek(0);
+const result = sia.readUInt64(); // Returns the same value
+```
+
+### `addInt64(n: number)`
+
+Adds a signed 64-bit integer to the buffer in little-endian format.
+
+<ParamField path="n" type="number" required>
+  A signed integer. Safe between Number.MIN_SAFE_INTEGER and Number.MAX_SAFE_INTEGER.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+### `readInt64()`
+
+Reads a signed 64-bit integer from the current offset.
+
+**Returns:** `number` - The signed 64-bit integer value.
+
+**Throws:** Error if there is insufficient data to read.
+
+```typescript
+const sia = new Sia();
+const value = Number.MIN_SAFE_INTEGER; // -(2^53 - 1)
+sia.addInt64(value);
+sia.seek(0);
+const result = sia.readInt64(); // Returns the same value
+```
+
+## Complete Example
+
+```typescript
+const sia = new Sia();
+
+// Add various integer types
+sia.addUInt8(255);
+sia.addInt8(-120);
+sia.addUInt16(65535);
+sia.addInt16(-32768);
+sia.addUInt32(4294967295);
+sia.addInt32(-2147483648);
+
+// Reset to beginning and read back
+sia.seek(0);
+const u8 = sia.readUInt8();   // 255
+const i8 = sia.readInt8();    // -120
+const u16 = sia.readUInt16(); // 65535
+const i16 = sia.readInt16();  // -32768
+const u32 = sia.readUInt32(); // 4294967295
+const i32 = sia.readInt32();  // -2147483648
+```

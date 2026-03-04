@@ -1,0 +1,137 @@
+---
+title: Introduction
+description: Learn about Sia, a high-performance binary serialization library for JavaScript and TypeScript
+---
+
+# Introduction to Sia
+
+Sia is a high-performance binary serialization library for JavaScript and TypeScript, designed by [Timeleap Labs](https://github.com/TimeleapLabs/timeleap) to provide efficient data encoding and decoding capabilities.
+
+## What is Sia?
+
+Sia is a lightweight, zero-dependency serialization format that allows you to efficiently encode and decode binary data in JavaScript/TypeScript applications. It provides a fluent API for working with various data types including integers, strings, byte arrays, and complex data structures.
+
+<Info>
+Sia is the official serialization library used by the Timeleap project. Learn more in [Sia's official documentation](https://timeleap.swiss/docs/products/sia).
+</Info>
+
+## Why Use Sia?
+
+Sia offers several compelling advantages for data serialization:
+
+### Performance
+
+- **Optimized Memory Usage**: Uses shared unsafe buffers for temporary allocations, reducing garbage collection overhead
+- **Zero-Copy Operations**: Supports reference-based reading to avoid unnecessary data copying
+- **Little-Endian Format**: Efficient binary encoding with consistent byte ordering
+
+### Developer Experience
+
+- **Fluent API**: Chainable methods for intuitive, readable code
+- **Type Safety**: Full TypeScript support with comprehensive type definitions
+- **Error Handling**: Built-in validation with clear error messages
+
+### Versatility
+
+- **Multiple String Encodings**: Support for UTF-8, ASCII, and UTFZ formats
+- **Flexible Integer Sizes**: 8, 16, 32, and 64-bit signed and unsigned integers
+- **Complex Data Structures**: Arrays, byte arrays, booleans, and BigInt support
+
+<Note>
+Sia uses little-endian byte order for all multi-byte values, ensuring consistent cross-platform serialization.
+</Note>
+
+## Key Features
+
+### Comprehensive Data Type Support
+
+Sia provides methods for serializing and deserializing a wide range of data types:
+
+- **Integers**: `UInt8`, `Int8`, `UInt16`, `Int16`, `UInt32`, `Int32`, `UInt64`, `Int64`
+- **Strings**: Multiple encoding options (`String8/16/32/64`, `ASCII`, `UTFZ`)
+- **Binary Data**: Byte arrays with various size prefixes (`ByteArray8/16/32/64`)
+- **Advanced Types**: Booleans, BigInt, and custom arrays
+
+### Memory Management
+
+```typescript
+// Allocate a new buffer
+const sia = Sia.alloc(1024);
+
+// Use shared unsafe buffer for better performance
+const fastSia = Sia.allocUnsafe(512);
+
+// Create from existing Uint8Array
+const fromBuffer = new Sia(myUint8Array);
+```
+
+### Offset Management
+
+Control read/write positions with precision:
+
+```typescript
+const sia = new Sia();
+sia.addUInt32(100);
+sia.addString8("Hello");
+
+// Jump to specific position
+sia.seek(0);
+const value = sia.readUInt32(); // 100
+
+// Skip bytes
+sia.skip(1); // Skip the string length byte
+```
+
+### Embedding and Composition
+
+Combine multiple Sia objects or byte arrays:
+
+```typescript
+const header = new Sia();
+header.addUInt8(1).addUInt16(256);
+
+const body = new Sia();
+body.addString8("payload");
+
+const packet = new Sia();
+packet.embedSia(header);
+packet.embedSia(body);
+```
+
+## Use Cases
+
+Sia is ideal for applications that require efficient binary serialization:
+
+- **Network Protocols**: Custom binary protocols for WebSocket or TCP communication
+- **Data Storage**: Compact binary format for database storage or file serialization
+- **Message Queues**: Efficient message encoding for event-driven architectures
+- **Game Development**: Fast serialization of game state and network packets
+- **IoT Applications**: Minimal overhead for resource-constrained devices
+
+<Warning>
+When using `Sia.allocUnsafe()`, the shared buffer is reused for performance. Ensure you extract or copy data before creating another unsafe allocation.
+</Warning>
+
+## Comparison with Other Formats
+
+| Feature | Sia | JSON | MessagePack | Protocol Buffers |
+|---------|-----|------|-------------|------------------|
+| Binary Format | ✓ | ✗ | ✓ | ✓ |
+| Zero Dependencies | ✓ | ✓ | ✗ | ✗ |
+| Schema Required | ✗ | ✗ | ✗ | ✓ |
+| Fluent API | ✓ | ✗ | ✗ | ✗ |
+| TypeScript Native | ✓ | ✓ | ✗ | ✗ |
+| Size Efficiency | High | Low | High | Very High |
+
+## Next Steps
+
+Ready to get started? Check out the following guides:
+
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Install Sia in your project with npm, yarn, or pnpm
+  </Card>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Build your first Sia serialization example
+  </Card>
+</CardGroup>

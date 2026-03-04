@@ -1,0 +1,201 @@
+---
+title: "String Methods"
+description: "Methods for serializing and deserializing string values"
+---
+
+## Overview
+
+Sia provides multiple string encoding methods optimized for different use cases:
+
+- **String8/16/32/64**: UTF-8 encoded strings with length prefix (8/16/32/64-bit)
+- **ASCII**: ASCII-only strings with 8-bit length prefix
+- **UTFZ**: Compressed UTF-8 strings with 8-bit length prefix
+
+## UTF-8 Strings with Length Prefix
+
+### `addString8(str: string)`
+
+Adds a UTF-8 encoded string with an 8-bit length prefix (max 255 bytes).
+
+<ParamField path="str" type="string" required>
+  The string to serialize. Must encode to 255 bytes or less in UTF-8.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+### `readString8()`
+
+Reads a UTF-8 encoded string with an 8-bit length prefix.
+
+**Returns:** `string` - The decoded string.
+
+```typescript
+const sia = new Sia();
+sia.addString8("Hello, String8!");
+sia.seek(0);
+const value = sia.readString8(); // "Hello, String8!"
+```
+
+### `addString16(str: string)`
+
+Adds a UTF-8 encoded string with a 16-bit length prefix (max 65535 bytes).
+
+<ParamField path="str" type="string" required>
+  The string to serialize. Must encode to 65535 bytes or less in UTF-8.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+### `readString16()`
+
+Reads a UTF-8 encoded string with a 16-bit length prefix.
+
+**Returns:** `string` - The decoded string.
+
+```typescript
+const sia = new Sia();
+sia.addString16("Hello, String16!");
+sia.seek(0);
+const value = sia.readString16(); // "Hello, String16!"
+```
+
+### `addString32(str: string)`
+
+Adds a UTF-8 encoded string with a 32-bit length prefix (max 4294967295 bytes).
+
+<ParamField path="str" type="string" required>
+  The string to serialize.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+### `readString32()`
+
+Reads a UTF-8 encoded string with a 32-bit length prefix.
+
+**Returns:** `string` - The decoded string.
+
+```typescript
+const sia = new Sia();
+sia.addString32("Hello, String32!");
+sia.seek(0);
+const value = sia.readString32(); // "Hello, String32!"
+```
+
+### `addString64(str: string)`
+
+Adds a UTF-8 encoded string with a 64-bit length prefix.
+
+<ParamField path="str" type="string" required>
+  The string to serialize.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+### `readString64()`
+
+Reads a UTF-8 encoded string with a 64-bit length prefix.
+
+**Returns:** `string` - The decoded string.
+
+```typescript
+const sia = new Sia();
+sia.addString64("Hello, String64!");
+sia.seek(0);
+const value = sia.readString64(); // "Hello, String64!"
+```
+
+## ASCII Strings
+
+### `addAscii(str: string)`
+
+Adds an ASCII-encoded string with an 8-bit length prefix. More compact than UTF-8 for ASCII-only text.
+
+<ParamField path="str" type="string" required>
+  An ASCII-only string (max 255 characters).
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+<Warning>
+Only use this method with ASCII characters (0-127). Non-ASCII characters may not be encoded correctly.
+</Warning>
+
+### `readAscii()`
+
+Reads an ASCII-encoded string with an 8-bit length prefix.
+
+**Returns:** `string` - The decoded ASCII string.
+
+```typescript
+const sia = new Sia();
+sia.addAscii("Hello, ASCII!");
+sia.seek(0);
+const value = sia.readAscii(); // "Hello, ASCII!"
+```
+
+## UTFZ Compressed Strings
+
+### `addUtfz(str: string)`
+
+Adds a string using UTFZ compression with an 8-bit length prefix. UTFZ is optimized for strings that contain mostly ASCII characters with occasional UTF-8 sequences.
+
+<ParamField path="str" type="string" required>
+  The string to serialize with UTFZ compression (max 255 bytes compressed).
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+### `readUtfz()`
+
+Reads a UTFZ-compressed string with an 8-bit length prefix.
+
+**Returns:** `string` - The decompressed string.
+
+```typescript
+const sia = new Sia();
+sia.addUtfz("Hello, UTFZ!");
+sia.seek(0);
+const value = sia.readUtfz(); // "Hello, UTFZ!"
+```
+
+<Info>
+UTFZ compression is most effective for strings that are primarily ASCII. Pure ASCII strings will be more compact, while heavily Unicode strings may have similar or slightly larger sizes compared to UTF-8.
+</Info>
+
+## Comparison and Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Use String8/16/32/64" icon="font">
+    For general-purpose Unicode text with varying lengths. Choose the length prefix size based on your maximum expected string length.
+  </Card>
+  
+  <Card title="Use ASCII" icon="a">
+    For ASCII-only text like identifiers, codes, or simple English text where you're certain no Unicode characters will be used.
+  </Card>
+  
+  <Card title="Use UTFZ" icon="compress">
+    For text that's mostly ASCII with occasional Unicode characters, when you need compression and have a 255-byte limit.
+  </Card>
+</CardGroup>
+
+## Complete Example
+
+```typescript
+const sia = new Sia();
+
+// Different string encodings
+sia.addString8("Short UTF-8 string");
+sia.addString16("Medium length string with unicode: 🚀");
+sia.addAscii("SimpleASCII");
+sia.addUtfz("Compressed string");
+
+// Read them back
+sia.seek(0);
+const str8 = sia.readString8();
+const str16 = sia.readString16();
+const ascii = sia.readAscii();
+const utfz = sia.readUtfz();
+
+console.log({ str8, str16, ascii, utfz });
+```

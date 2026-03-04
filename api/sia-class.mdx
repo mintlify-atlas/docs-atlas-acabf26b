@@ -1,0 +1,151 @@
+---
+title: "Sia Class"
+description: "Core Sia class with constructor and static allocation methods"
+---
+
+## Constructor
+
+### `new Sia(content?: Uint8Array)`
+
+Creates a new Sia instance for serializing and deserializing binary data.
+
+<ParamField path="content" type="Uint8Array" optional>
+  The underlying buffer to use. If not provided, uses a global shared unsafe buffer.
+</ParamField>
+
+<CodeGroup>
+```typescript Basic Usage
+const sia = new Sia();
+```
+
+```typescript With Custom Buffer
+const buffer = new Uint8Array(1024);
+const sia = new Sia(buffer);
+```
+</CodeGroup>
+
+## Static Methods
+
+### `Sia.alloc(size: number)`
+
+Allocates a new Sia instance with a dedicated buffer of the specified size. This creates a new, isolated buffer that won't be shared with other Sia instances.
+
+<ParamField path="size" type="number" required>
+  The size of the buffer to allocate in bytes.
+</ParamField>
+
+**Returns:** `Sia` - A new Sia instance with an allocated buffer.
+
+```typescript
+const sia = Sia.alloc(256);
+sia.addUInt32(12345);
+```
+
+### `Sia.allocUnsafe(size: number)`
+
+Allocates a new Sia instance using a global shared buffer. This is more memory-efficient but the buffer may be reused by other Sia instances created with `allocUnsafe`. Use this when you need temporary buffers and don't need to retain the data.
+
+<ParamField path="size" type="number" required>
+  The size of the buffer to allocate in bytes.
+</ParamField>
+
+**Returns:** `Sia` - A new Sia instance with a subarray of the shared buffer.
+
+<Warning>
+The buffer content may be overwritten by subsequent calls to `allocUnsafe`. Only use this for temporary serialization where the data will be immediately consumed.
+</Warning>
+
+```typescript
+const sia = Sia.allocUnsafe(128);
+sia.addString8("temporary data");
+const bytes = sia.toUint8Array(); // Extract immediately
+```
+
+## Utility Methods
+
+### `seek(index: number)`
+
+Sets the read/write offset to a specific position in the buffer.
+
+<ParamField path="index" type="number" required>
+  The byte offset to seek to.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+```typescript
+const sia = new Sia();
+sia.addUInt32(100);
+sia.seek(0); // Reset to beginning
+const value = sia.readUInt32(); // 100
+```
+
+### `skip(bytes: number)`
+
+Moves the read/write offset forward by the specified number of bytes.
+
+<ParamField path="bytes" type="number" required>
+  The number of bytes to skip.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+```typescript
+const sia = new Sia();
+sia.addUInt32(100);
+sia.addUInt32(200);
+sia.seek(0);
+sia.skip(4); // Skip first uint32
+const value = sia.readUInt32(); // 200
+```
+
+### `setContent(uint8Array: Uint8Array)`
+
+Replaces the buffer content with a new Uint8Array and resets the offset to 0.
+
+<ParamField path="uint8Array" type="Uint8Array" required>
+  The new buffer content.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+```typescript
+const sia = new Sia();
+const newBuffer = new Uint8Array([1, 2, 3, 4]);
+sia.setContent(newBuffer);
+```
+
+### `embedSia(sia: Sia)`
+
+Embeds the content of another Sia instance into this one.
+
+<ParamField path="sia" type="Sia" required>
+  The Sia instance whose content should be embedded.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+```typescript
+const sia1 = new Sia();
+sia1.addUInt32(100);
+
+const sia2 = new Sia();
+sia2.addUInt32(200);
+sia2.embedSia(sia1); // Embeds sia1's content into sia2
+```
+
+### `embedBytes(bytes: Uint8Array)`
+
+Embeds raw bytes into the buffer at the current offset.
+
+<ParamField path="bytes" type="Uint8Array" required>
+  The bytes to embed.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+```typescript
+const sia = new Sia();
+const bytes = new Uint8Array([1, 2, 3, 4]);
+sia.embedBytes(bytes);
+```

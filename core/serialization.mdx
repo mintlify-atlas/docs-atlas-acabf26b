@@ -1,0 +1,423 @@
+---
+title: Serialization
+description: Learn how to serialize data with Sia's add* methods
+---
+
+## Overview
+
+Serialization in Sia follows a simple, consistent pattern: every data type has a corresponding `add*` method that writes the value to the buffer in a binary format. All methods return `this`, enabling **method chaining** for clean, readable code.
+
+## The add* Pattern
+
+Every serialization method in Sia follows this pattern:
+
+1. Write the data to the buffer at the current offset
+2. Advance the offset by the number of bytes written
+3. Return `this` for method chaining
+
+```typescript
+const sia = new Sia();
+sia
+  .addUInt32(42)
+  .addString8("Hello")
+  .addBool(true);
+```
+
+## Primitive Types
+
+### Integers
+
+Sia supports signed and unsigned integers of various sizes, all using **little-endian** byte order:
+
+<CodeGroup>
+```typescript 8-bit Integers
+const sia = new Sia();
+
+// Unsigned: 0 to 255
+sia.addUInt8(255);
+
+// Signed: -128 to 127
+sia.addInt8(-120);
+```
+
+```typescript 16-bit Integers
+const sia = new Sia();
+
+// Unsigned: 0 to 65,535
+sia.addUInt16(65535);
+
+// Signed: -32,768 to 32,767
+sia.addInt16(-32768);
+```
+
+```typescript 32-bit Integers
+const sia = new Sia();
+
+// Unsigned: 0 to 4,294,967,295
+sia.addUInt32(4294967295);
+
+// Signed: -2,147,483,648 to 2,147,483,647
+sia.addInt32(-2147483648);
+```
+
+```typescript 64-bit Integers
+const sia = new Sia();
+
+// Unsigned: up to Number.MAX_SAFE_INTEGER
+sia.addUInt64(9007199254740991);
+
+// Signed: down to Number.MIN_SAFE_INTEGER
+sia.addInt64(-9007199254740991);
+```
+</CodeGroup>
+
+<Warning>
+  JavaScript's `Number` type uses 64-bit floating point, which can only safely represent integers up to 2^53 - 1. For larger integers, use `BigInt` with `addBigInt()`.
+</Warning>
+
+**Implementation Example:**
+
+```typescript
+addUInt32(n: number): Sia {
+  this.dataView.setUint32(this.offset, n, true); // true = little-endian
+  this.offset += 4;
+  return this;
+}
+```
+
+### Booleans
+
+Booleans are encoded as a single byte (1 = true, 0 = false):
+
+```typescript
+const sia = new Sia();
+sia.addBool(true);   // Writes 0x01
+sia.addBool(false);  // Writes 0x00
+```
+
+### BigInt
+
+For arbitrarily large integers, use `addBigInt()`:
+
+```typescript
+const sia = new Sia();
+const largeNumber = BigInt("123456789012345678901234567890");
+sia.addBigInt(largeNumber);
+```
+
+The implementation:
+1. Converts the BigInt to hexadecimal
+2. Encodes it as a byte array
+3. Stores it with a length prefix (max 255 bytes)
+
+```typescript
+addBigInt(n: bigint): Sia {
+  let hex = n.toString(16);
+  if (hex.length % 2 === 1) {
+    hex = "0" + hex;
+  }
+
+  const length = hex.length / 2;
+  const bytes = new Uint8Array(length);
+
+  for (let i = 0; i < length; i++) {
+    bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+
+  return this.addByteArray8(bytes);
+}
+```
+
+## Strings
+
+Sia provides multiple string encoding methods optimized for different use cases:
+
+### UTF-8 Strings (Recommended)
+
+Length-prefixed UTF-8 encoded strings with different prefix sizes:
+
+<CodeGroup>
+```typescript String8
+// Length prefix: 1 byte (max 255 bytes)
+sia.addString8("Hello, World!");
+```
+
+```typescript String16
+// Length prefix: 2 bytes (max 65,535 bytes)
+sia.addString16("A longer message...");
+```
+
+```typescript String32
+// Length prefix: 4 bytes (max 4GB)
+sia.addString32("Very long text content...");
+```
+
+```typescript String64
+// Length prefix: 8 bytes
+sia.addString64("Extremely large documents...");
+```
+</CodeGroup>
+
+**How it works:**
+
+```typescript
+addString8(str: string): Sia {
+  const encodedString = this.encoder.encode(str); // UTF-8 encode
+  return this.addByteArray8(encodedString);        // Add with length prefix
+}
+```
+
+### ASCII Strings (Optimized)
+
+For ASCII-only strings, use `addAscii()` for better performance:
+
+```typescript
+sia.addAscii("ASCII only!");
+```
+
+Format: `[length: uint8][characters...]`
+
+### UTFZ Strings (Compressed)
+
+For compressed UTF-8 strings using the `utfz-lib` encoding:
+
+```typescript
+sia.addUtfz("Compressed UTF-8");
+```
+
+<Info>
+  UTFZ encoding provides better compression for Unicode text by optimizing common character ranges.
+</Info>
+
+## Byte Arrays
+
+Serialize raw binary data with length prefixes:
+
+```typescript
+const data = new Uint8Array([1, 2, 3, 4, 5]);
+
+// With 1-byte length prefix
+sia.addByteArray8(data);
+
+// With 2-byte length prefix
+sia.addByteArray16(data);
+
+// With 4-byte length prefix
+sia.addByteArray32(data);
+
+// With 8-byte length prefix
+sia.addByteArray64(data);
+
+// Without length prefix (fixed-size data)
+sia.addByteArrayN(data);
+```
+
+**Example implementation:**
+
+```typescript
+addByteArray8(bytes: Uint8Array): Sia {
+  return this.addUInt8(bytes.length).addByteArrayN(bytes);
+}
+```
+
+## Arrays
+
+Serialize arrays of any type using callback functions:
+
+### Array Serialization
+
+```typescript
+const numbers = [100, 200, 300, 400];
+
+// Array with 1-byte length prefix (max 255 items)
+sia.addArray8(numbers, (s, n) => s.addUInt32(n));
+
+// Array with 2-byte length prefix (max 65,535 items)
+sia.addArray16(numbers, (s, n) => s.addUInt32(n));
+
+// Array with 4-byte length prefix
+sia.addArray32(numbers, (s, n) => s.addUInt32(n));
+
+// Array with 8-byte length prefix
+sia.addArray64(numbers, (s, n) => s.addUInt32(n));
+```
+
+### Complex Objects
+
+Serialize arrays of complex objects:
+
+```typescript
+interface Player {
+  name: string;
+  score: number;
+  active: boolean;
+}
+
+const players: Player[] = [
+  { name: "Alice", score: 1000, active: true },
+  { name: "Bob", score: 850, active: false },
+];
+
+sia.addArray16(players, (s, player) => {
+  s.addString8(player.name)
+   .addUInt32(player.score)
+   .addBool(player.active);
+});
+```
+
+**Implementation:**
+
+```typescript
+addArray8<T>(arr: T[], fn: (s: Sia, item: T) => void): Sia {
+  this.addUInt8(arr.length);
+  arr.forEach((item) => fn(this, item));
+  return this;
+}
+```
+
+## Embedding Data
+
+Sia provides methods to embed other Sia instances or raw bytes:
+
+```typescript
+// Create a sub-message
+const header = new Sia();
+header.addUInt32(1).addUInt32(2);
+
+// Embed it in the main message
+const message = new Sia();
+message.embedSia(header);
+
+// Or embed raw bytes
+const raw = new Uint8Array([0xFF, 0xFE, 0xFD]);
+message.embedBytes(raw);
+```
+
+## Method Chaining
+
+All `add*` methods return `this`, enabling elegant method chaining:
+
+```typescript
+const sia = new Sia();
+sia
+  .addUInt8(1)
+  .addString8("Header")
+  .addUInt32(12345)
+  .addBool(true)
+  .addArray8([10, 20, 30], (s, n) => s.addUInt8(n));
+
+const serialized = sia.toUint8Array();
+```
+
+## Practical Example: Game State
+
+```typescript
+interface GameState {
+  level: number;
+  playerName: string;
+  health: number;
+  mana: number;
+  inventory: string[];
+  questsCompleted: boolean[];
+}
+
+function serializeGameState(state: GameState): Uint8Array {
+  const sia = Sia.allocUnsafe(1024);
+  
+  sia
+    .addUInt16(state.level)
+    .addString8(state.playerName)
+    .addUInt32(state.health)
+    .addUInt32(state.mana)
+    .addArray8(state.inventory, (s, item) => s.addString8(item))
+    .addArray8(state.questsCompleted, (s, completed) => s.addBool(completed));
+  
+  return sia.toUint8Array();
+}
+
+// Usage
+const gameState: GameState = {
+  level: 42,
+  playerName: "DragonSlayer",
+  health: 850,
+  mana: 320,
+  inventory: ["Sword", "Shield", "Potion"],
+  questsCompleted: [true, true, false, true],
+};
+
+const serialized = serializeGameState(gameState);
+console.log(`Serialized to ${serialized.length} bytes`);
+```
+
+## Common Patterns
+
+<AccordionGroup>
+  <Accordion title="Optional Fields">
+    Use a boolean flag before optional data:
+    
+    ```typescript
+    function serializeOptional(data: string | null): Uint8Array {
+      const sia = new Sia();
+      
+      if (data === null) {
+        sia.addBool(false);
+      } else {
+        sia.addBool(true).addString8(data);
+      }
+      
+      return sia.toUint8Array();
+    }
+    ```
+  </Accordion>
+  
+  <Accordion title="Versioning">
+    Include a version number for future compatibility:
+    
+    ```typescript
+    const VERSION = 2;
+    
+    sia
+      .addUInt8(VERSION)
+      .addString8("data")
+      .addUInt32(123);
+    ```
+  </Accordion>
+  
+  <Accordion title="Nested Structures">
+    Serialize nested objects with embedded Sia instances:
+    
+    ```typescript
+    // Serialize nested object
+    const nested = new Sia();
+    nested.addUInt32(inner.value).addString8(inner.name);
+    
+    // Embed in parent
+    const parent = new Sia();
+    parent.addString8("parent").embedSia(nested);
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Use method chaining" icon="link">
+    Chain `add*` calls for cleaner, more readable serialization code
+  </Card>
+  
+  <Card title="Choose appropriate sizes" icon="ruler">
+    Use the smallest integer type that fits your data (e.g., `addUInt8` for values 0-255)
+  </Card>
+  
+  <Card title="Prefer String8 for short text" icon="text">
+    Use `addString8` for most strings unless you know they exceed 255 bytes
+  </Card>
+  
+  <Card title="Match array sizes to data" icon="list">
+    Use `addArray8` for small arrays, larger variants only when needed
+  </Card>
+</CardGroup>
+
+<Note>
+  All serialization methods automatically advance the buffer offset. You don't need to manually manage positions when writing data.
+</Note>

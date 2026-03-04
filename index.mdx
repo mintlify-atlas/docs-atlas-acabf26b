@@ -1,97 +1,199 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Sia Documentation"
+description: "High-performance binary serialization for JavaScript and TypeScript"
+mode: "custom"
 ---
 
-## Setting up
+<div className="relative overflow-hidden dark:bg-[#000000] bg-white py-20">
+  <div className="absolute inset-0 dark:bg-gradient-to-br dark:from-[#1c1c1c] dark:via-[#000000] dark:to-[#000000] bg-gradient-to-br from-gray-50 via-white to-gray-100 opacity-50" />
+  <div className="relative max-w-7xl mx-auto px-6 lg:px-8">
+    <div className="lg:grid lg:grid-cols-12 lg:gap-8 items-center">
+      <div className="lg:col-span-7">
+        <h1 className="text-5xl lg:text-6xl font-bold dark:text-white text-gray-900 mb-6">
+          Binary Serialization,<br />Blazing Fast
+        </h1>
+        <p className="text-xl dark:text-gray-400 text-gray-600 mb-8 max-w-2xl">
+          Sia is a high-performance binary serialization library for JavaScript and TypeScript. Serialize and deserialize complex data structures with minimal overhead.
+        </p>
+        <div className="flex flex-wrap gap-4">
+          <a 
+            href="/quickstart" 
+            className="inline-flex items-center px-6 py-3 dark:bg-[#94948c] bg-[#94948c] dark:text-black text-black font-semibold rounded-none dark:hover:bg-[#b5b5b4] hover:bg-[#757570] transition-colors no-underline"
+          >
+            Get Started
+            <svg className="ml-2 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            </svg>
+          </a>
+          <a 
+            href="/api/sia-class" 
+            className="inline-flex items-center px-6 py-3 dark:border-[#94948c] border-[#94948c] border dark:bg-transparent bg-transparent dark:text-white text-gray-900 font-semibold rounded-none dark:hover:bg-[#94948c]/10 hover:bg-gray-100 transition-colors no-underline"
+          >
+            API Reference
+          </a>
+        </div>
+      </div>
+      <div className="hidden lg:block lg:col-span-5 mt-10 lg:mt-0">
+        <div className="dark:bg-[#1c1c1c] bg-gray-50 dark:border-[#27272a] border-gray-200 border rounded-none p-6 font-mono text-sm">
+          <div className="dark:text-gray-500 text-gray-400 mb-2">// Serialize data efficiently</div>
+          <div className="dark:text-white text-gray-900">
+            <span className="dark:text-[#94948c] text-[#757570]">const</span> sia = <span className="dark:text-[#94948c] text-[#757570]">new</span> Sia();
+          </div>
+          <div className="dark:text-white text-gray-900 mt-2">
+            sia
+          </div>
+          <div className="dark:text-white text-gray-900 ml-4">
+            .addString8(<span className="dark:text-[#b5b5b4] text-gray-600">"Hello"</span>)
+          </div>
+          <div className="dark:text-white text-gray-900 ml-4">
+            .addUInt32(<span className="dark:text-[#b5b5b4] text-gray-600">12345</span>)
+          </div>
+          <div className="dark:text-white text-gray-900 ml-4">
+            .addBool(<span className="dark:text-[#b5b5b4] text-gray-600">true</span>);
+          </div>
+          <div className="dark:text-gray-500 text-gray-400 mt-4 mb-2">// Get binary data</div>
+          <div className="dark:text-white text-gray-900">
+            <span className="dark:text-[#94948c] text-[#757570]">const</span> bytes = sia.toUint8Array();
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
-Get your documentation site up and running in minutes.
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <h2 className="text-3xl font-bold dark:text-white text-gray-900 mb-4">Quick Start</h2>
+  <p className="dark:text-gray-400 text-gray-600 mb-8">Get up and running with Sia in three simple steps</p>
+  
+  <Steps>
+    <Step title="Install Sia">
+      Install the package using your preferred package manager.
+      
+      <CodeGroup>
+      ```bash npm
+      npm install @timeleap/sia
+      ```
+      ```bash yarn
+      yarn add @timeleap/sia
+      ```
+      ```bash pnpm
+      pnpm add @timeleap/sia
+      ```
+      </CodeGroup>
+    </Step>
+    
+    <Step title="Import and Create Instance">
+      Import the Sia class and create a new instance.
+      
+      ```typescript
+      import { Sia } from "@timeleap/sia";
+      
+      const sia = new Sia();
+      ```
+    </Step>
+    
+    <Step title="Serialize Your Data">
+      Use the chainable API to serialize your data.
+      
+      ```typescript
+      sia
+        .addString8("user@example.com")
+        .addUInt32(42)
+        .addBool(true)
+        .addByteArray8(new Uint8Array([1, 2, 3, 4]));
+      
+      const serialized = sia.toUint8Array();
+      ```
+      
+      <Note>
+        All add methods return the Sia instance, allowing you to chain method calls for cleaner code.
+      </Note>
+    </Step>
+  </Steps>
+</div>
 
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
-  </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
-  </Card>
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <h2 className="text-3xl font-bold dark:text-white text-gray-900 mb-4">Explore by Topic</h2>
+  <p className="dark:text-gray-400 text-gray-600 mb-8">Learn about Sia's features and capabilities</p>
+  
+  <CardGroup cols={2}>
     <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
-  </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
-  </Card>
-</Columns>
+      title="Core Concepts"
+      icon="book-open"
+      href="/core/buffer-management"
+    >
+      Understand buffer management, serialization patterns, and deserialization workflows.
+    </Card>
+    <Card
+      title="API Reference"
+      icon="code"
+      href="/api/sia-class"
+    >
+      Complete API documentation for all data types and methods.
+    </Card>
+    <Card
+      title="Performance Guide"
+      icon="gauge-high"
+      href="/guides/performance"
+    >
+      Optimize your serialization for maximum performance.
+    </Card>
+    <Card
+      title="TypeScript Usage"
+      icon="brackets-curly"
+      href="/guides/typescript-usage"
+    >
+      Type-safe serialization patterns and best practices.
+    </Card>
+  </CardGroup>
+</div>
 
-## Create beautiful pages
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <h2 className="text-3xl font-bold dark:text-white text-gray-900 mb-4">Key Features</h2>
+  <p className="dark:text-gray-400 text-gray-600 mb-8">Everything you need for efficient binary serialization</p>
+  
+  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div className="dark:bg-[#1a1d27] bg-gray-50 dark:border-[#27272a] border-gray-200 border rounded-none p-6">
+      <div className="dark:text-[#94948c] text-[#757570] font-bold mb-2">🔢 Integer Support</div>
+      <p className="dark:text-gray-300 text-gray-700">
+        Full support for 8/16/32/64-bit integers, both signed and unsigned.
+      </p>
+    </div>
+    <div className="dark:bg-[#1a1d27] bg-gray-50 dark:border-[#27272a] border-gray-200 border rounded-none p-6">
+      <div className="dark:text-[#94948c] text-[#757570] font-bold mb-2">📝 String Encoding</div>
+      <p className="dark:text-gray-300 text-gray-700">
+        Multiple string formats: UTF-8, ASCII, and optimized UTFZ encoding.
+      </p>
+    </div>
+    <div className="dark:bg-[#1a1d27] bg-gray-50 dark:border-[#27272a] border-gray-200 border rounded-none p-6">
+      <div className="dark:text-[#94948c] text-[#757570] font-bold mb-2">🔗 Chainable API</div>
+      <p className="dark:text-gray-300 text-gray-700">
+        Fluent, chainable method calls for clean and readable code.
+      </p>
+    </div>
+    <div className="dark:bg-[#1a1d27] bg-gray-50 dark:border-[#27272a] border-gray-200 border rounded-none p-6">
+      <div className="dark:text-[#94948c] text-[#757570] font-bold mb-2">⚡ High Performance</div>
+      <p className="dark:text-gray-300 text-gray-700">
+        Optimized for speed with unsafe buffer options for zero-copy operations.
+      </p>
+    </div>
+  </div>
+</div>
 
-Everything you need to create world-class documentation.
-
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
-
-## Need inspiration?
-
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<div className="mt-20 mb-16 max-w-5xl mx-auto px-6">
+  <div className="dark:bg-[#1a1d27] bg-gray-50 dark:border-[#27272a] border-gray-200 border rounded-none p-8 text-center">
+    <h2 className="text-3xl font-bold dark:text-white text-gray-900 mb-4">Ready to get started?</h2>
+    <p className="dark:text-gray-400 text-gray-600 mb-6 max-w-2xl mx-auto">
+      Install Sia and start serializing your data with high performance and type safety.
+    </p>
+    <a 
+      href="/quickstart" 
+      className="inline-flex items-center px-6 py-3 dark:bg-[#94948c] bg-[#94948c] dark:text-black text-black font-semibold rounded-none dark:hover:bg-[#b5b5b4] hover:bg-[#757570] transition-colors no-underline"
+    >
+      Get Started Now
+      <svg className="ml-2 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+      </svg>
+    </a>
+  </div>
+</div>

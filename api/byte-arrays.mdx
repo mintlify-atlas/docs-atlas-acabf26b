@@ -1,0 +1,261 @@
+---
+title: "Byte Array Methods"
+description: "Methods for serializing and deserializing byte arrays"
+---
+
+## Overview
+
+Sia provides methods for working with byte arrays (Uint8Array) with different length prefix sizes. The length prefix determines the maximum array size:
+
+- **ByteArray8**: 8-bit length prefix (max 255 bytes)
+- **ByteArray16**: 16-bit length prefix (max 65535 bytes)
+- **ByteArray32**: 32-bit length prefix (max 4294967295 bytes)
+- **ByteArray64**: 64-bit length prefix (very large arrays)
+- **ByteArrayN**: No length prefix (manual length management)
+
+## Writing Byte Arrays
+
+### `addByteArray8(bytes: Uint8Array)`
+
+Adds a byte array with an 8-bit length prefix.
+
+<ParamField path="bytes" type="Uint8Array" required>
+  The byte array to serialize (max 255 bytes).
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+```typescript
+const sia = new Sia();
+const bytes = new Uint8Array([1, 2, 3, 4, 5]);
+sia.addByteArray8(bytes);
+```
+
+### `addByteArray16(bytes: Uint8Array)`
+
+Adds a byte array with a 16-bit length prefix.
+
+<ParamField path="bytes" type="Uint8Array" required>
+  The byte array to serialize (max 65535 bytes).
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+```typescript
+const sia = new Sia();
+const bytes = new Uint8Array([10, 20, 30, 40, 50]);
+sia.addByteArray16(bytes);
+```
+
+### `addByteArray32(bytes: Uint8Array)`
+
+Adds a byte array with a 32-bit length prefix.
+
+<ParamField path="bytes" type="Uint8Array" required>
+  The byte array to serialize (max 4294967295 bytes).
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+```typescript
+const sia = new Sia();
+const bytes = new Uint8Array(100).map((_, i) => i);
+sia.addByteArray32(bytes);
+```
+
+### `addByteArray64(bytes: Uint8Array)`
+
+Adds a byte array with a 64-bit length prefix.
+
+<ParamField path="bytes" type="Uint8Array" required>
+  The byte array to serialize.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+```typescript
+const sia = new Sia();
+const bytes = new Uint8Array(50).map((_, i) => (i * 2) % 256);
+sia.addByteArray64(bytes);
+```
+
+### `addByteArrayN(bytes: Uint8Array)`
+
+Adds a byte array without a length prefix. The length must be managed manually when reading.
+
+<ParamField path="bytes" type="Uint8Array" required>
+  The byte array to serialize.
+</ParamField>
+
+**Returns:** `Sia` - Returns this for method chaining.
+
+```typescript
+const sia = new Sia();
+const bytes = new Uint8Array([1, 2, 3, 4]);
+sia.addByteArrayN(bytes);
+// You must track the length separately to read it back
+```
+
+## Reading Byte Arrays
+
+### `readByteArray8(asReference?: boolean)`
+
+Reads a byte array with an 8-bit length prefix.
+
+<ParamField path="asReference" type="boolean" optional default={false}>
+  If true, returns a view (subarray) of the buffer instead of a copy. More efficient but the data may change if the buffer is modified.
+</ParamField>
+
+**Returns:** `Uint8Array` - The byte array.
+
+**Throws:** Error if there is insufficient data to read.
+
+```typescript
+const sia = new Sia();
+const bytes = new Uint8Array([1, 2, 3, 4, 5]);
+sia.addByteArray8(bytes);
+sia.seek(0);
+const result = sia.readByteArray8();
+// result equals [1, 2, 3, 4, 5]
+```
+
+### `readByteArray16(asReference?: boolean)`
+
+Reads a byte array with a 16-bit length prefix.
+
+<ParamField path="asReference" type="boolean" optional default={false}>
+  If true, returns a view (subarray) of the buffer instead of a copy.
+</ParamField>
+
+**Returns:** `Uint8Array` - The byte array.
+
+**Throws:** Error if there is insufficient data to read.
+
+```typescript
+const sia = new Sia();
+const bytes = new Uint8Array([10, 20, 30, 40, 50]);
+sia.addByteArray16(bytes);
+sia.seek(0);
+const result = sia.readByteArray16();
+// result equals [10, 20, 30, 40, 50]
+```
+
+### `readByteArray32(asReference?: boolean)`
+
+Reads a byte array with a 32-bit length prefix.
+
+<ParamField path="asReference" type="boolean" optional default={false}>
+  If true, returns a view (subarray) of the buffer instead of a copy.
+</ParamField>
+
+**Returns:** `Uint8Array` - The byte array.
+
+**Throws:** Error if there is insufficient data to read.
+
+```typescript
+const sia = new Sia();
+const bytes = new Uint8Array(100).map((_, i) => i);
+sia.addByteArray32(bytes);
+sia.seek(0);
+const result = sia.readByteArray32();
+// result.length === 100
+```
+
+### `readByteArray64(asReference?: boolean)`
+
+Reads a byte array with a 64-bit length prefix.
+
+<ParamField path="asReference" type="boolean" optional default={false}>
+  If true, returns a view (subarray) of the buffer instead of a copy.
+</ParamField>
+
+**Returns:** `Uint8Array` - The byte array.
+
+**Throws:** Error if there is insufficient data to read.
+
+```typescript
+const sia = new Sia();
+const bytes = new Uint8Array(50).map((_, i) => (i * 2) % 256);
+sia.addByteArray64(bytes);
+sia.seek(0);
+const result = sia.readByteArray64();
+// result.length === 50
+```
+
+### `readByteArrayN(length: number, asReference?: boolean)`
+
+Reads a byte array of a specific length without reading a length prefix.
+
+<ParamField path="length" type="number" required>
+  The number of bytes to read.
+</ParamField>
+
+<ParamField path="asReference" type="boolean" optional default={false}>
+  If true, returns a view (subarray) of the buffer instead of a copy.
+</ParamField>
+
+**Returns:** `Uint8Array` - The byte array.
+
+**Throws:** Error if there is insufficient data to read.
+
+```typescript
+const sia = new Sia();
+sia.addByteArrayN(new Uint8Array([1, 2, 3, 4]));
+sia.seek(0);
+const result = sia.readByteArrayN(4); // Must specify length
+// result equals [1, 2, 3, 4]
+```
+
+## Memory Efficiency: Copy vs Reference
+
+When reading byte arrays, you can choose between getting a copy or a reference:
+
+<CodeGroup>
+```typescript Copy (default)
+const sia = new Sia();
+sia.addByteArray8(new Uint8Array([1, 2, 3]));
+sia.seek(0);
+
+// Creates a new copy - safe but uses more memory
+const copy = sia.readByteArray8(false);
+// or just: const copy = sia.readByteArray8();
+```
+
+```typescript Reference
+const sia = new Sia();
+sia.addByteArray8(new Uint8Array([1, 2, 3]));
+sia.seek(0);
+
+// Returns a view - efficient but data may change
+const view = sia.readByteArray8(true);
+```
+</CodeGroup>
+
+<Warning>
+When using `asReference=true`, the returned Uint8Array is a view into the buffer. If the underlying buffer is modified or reused (e.g., with `allocUnsafe`), the view's data will change. Only use references when you're certain the buffer won't be modified.
+</Warning>
+
+## Complete Example
+
+```typescript
+const sia = new Sia();
+
+// Write multiple byte arrays with different size prefixes
+const small = new Uint8Array([1, 2, 3]);
+const medium = new Uint8Array(100).fill(0xFF);
+const large = new Uint8Array(1000).fill(0xAA);
+
+sia.addByteArray8(small);
+sia.addByteArray16(medium);
+sia.addByteArray32(large);
+
+// Read them back
+sia.seek(0);
+const smallRead = sia.readByteArray8();
+const mediumRead = sia.readByteArray16();
+const largeRead = sia.readByteArray32();
+
+console.log(smallRead.length);  // 3
+console.log(mediumRead.length); // 100
+console.log(largeRead.length);  // 1000
+```

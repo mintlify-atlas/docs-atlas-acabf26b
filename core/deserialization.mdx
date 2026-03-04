@@ -1,0 +1,547 @@
+---
+title: Deserialization
+description: Learn how to deserialize data with Sia's read* methods
+---
+
+## Overview
+
+Deserialization in Sia is the inverse of serialization: every `add*` method has a corresponding `read*` method that extracts data from the buffer. The read methods automatically advance the offset, allowing you to sequentially read data in the same order it was written.
+
+## The read* Pattern
+
+Every deserialization method follows this pattern:
+
+1. Check if enough bytes are available at the current offset
+2. Read the data from the buffer
+3. Advance the offset by the number of bytes read
+4. Return the deserialized value
+
+```typescript
+// Serialization
+const sia = new Sia();
+sia.addUInt32(42).addString8("Hello").addBool(true);
+const data = sia.toUint8Array();
+
+// Deserialization
+const reader = new Sia(data);
+const num = reader.readUInt32();      // 42
+const str = reader.readString8();     // "Hello"
+const flag = reader.readBool();       // true
+```
+
+## Primitive Types
+
+### Integers
+
+Read integers in the same format they were written (little-endian):
+
+<CodeGroup>
+```typescript 8-bit Integers
+const sia = new Sia(buffer);
+
+// Unsigned: 0 to 255
+const unsigned = sia.readUInt8();
+
+// Signed: -128 to 127
+const signed = sia.readInt8();
+```
+
+```typescript 16-bit Integers
+const sia = new Sia(buffer);
+
+// Unsigned: 0 to 65,535
+const unsigned = sia.readUInt16();
+
+// Signed: -32,768 to 32,767
+const signed = sia.readInt16();
+```
+
+```typescript 32-bit Integers
+const sia = new Sia(buffer);
+
+// Unsigned: 0 to 4,294,967,295
+const unsigned = sia.readUInt32();
+
+// Signed: -2,147,483,648 to 2,147,483,647
+const signed = sia.readInt32();
+```
+
+```typescript 64-bit Integers
+const sia = new Sia(buffer);
+
+// Unsigned
+const unsigned = sia.readUInt64();
+
+// Signed
+const signed = sia.readInt64();
+```
+</CodeGroup>
+
+**Implementation Example:**
+
+```typescript
+readUInt32(): number {
+  if (this.offset + 4 > this.content.length) {
+    throw new Error("Not enough data to read uint32");
+  }
+  const value = this.dataView.getUint32(this.offset, true);
+  this.offset += 4;
+  return value;
+}
+```
+
+### Booleans
+
+Read boolean values (1 byte: 1 = true, 0 = false):
+
+```typescript
+const sia = new Sia(buffer);
+const flag = sia.readBool();
+```
+
+### BigInt
+
+Read arbitrarily large integers:
+
+```typescript
+const sia = new Sia(buffer);
+const largeNumber = sia.readBigInt();
+```
+
+**Implementation:**
+
+```typescript
+readBigInt(): bigint {
+  const bytes = this.readByteArray8();
+  let hex = "";
+
+  bytes.forEach((byte) => {
+    hex += byte.toString(16).padStart(2, "0");
+  });
+
+  return BigInt("0x" + hex);
+}
+```
+
+## Strings
+
+### UTF-8 Strings
+
+Read length-prefixed UTF-8 strings:
+
+<CodeGroup>
+```typescript String8
+// Length prefix: 1 byte
+const message = sia.readString8();
+```
+
+```typescript String16
+// Length prefix: 2 bytes
+const message = sia.readString16();
+```
+
+```typescript String32
+// Length prefix: 4 bytes
+const message = sia.readString32();
+```
+
+```typescript String64
+// Length prefix: 8 bytes
+const message = sia.readString64();
+```
+</CodeGroup>
+
+**Implementation:**
+
+```typescript
+readString8(): string {
+  const bytes = this.readByteArray8(true); // true = return reference
+  return this.decoder.decode(bytes);
+}
+```
+
+### ASCII Strings
+
+Read ASCII-encoded strings:
+
+```typescript
+const text = sia.readAscii();
+```
+
+### UTFZ Strings
+
+Read compressed UTF-8 strings:
+
+```typescript
+const text = sia.readUtfz();
+```
+
+## Byte Arrays
+
+Read raw binary data with automatic length handling:
+
+```typescript
+// Read with 1-byte length prefix
+const data8 = sia.readByteArray8();
+
+// Read with 2-byte length prefix
+const data16 = sia.readByteArray16();
+
+// Read with 4-byte length prefix
+const data32 = sia.readByteArray32();
+
+// Read with 8-byte length prefix
+const data64 = sia.readByteArray64();
+
+// Read fixed-size data (no length prefix)
+const fixedData = sia.readByteArrayN(10);
+```
+
+### Copy vs Reference
+
+By default, `readByteArray*` methods create a **copy** of the data. For better performance, request a **reference** instead:
+
+```typescript
+// Creates a copy (safe)
+const dataCopy = sia.readByteArray8();
+
+// Returns a reference (faster, but shared)
+const dataRef = sia.readByteArray8(true);
+```
+
+<Warning>
+  References point to the original buffer. Modifying the returned `Uint8Array` will affect the underlying buffer. Use copies when you need independent data.
+</Warning>
+
+**Implementation:**
+
+```typescript
+readByteArrayN(length: number, asReference = false): Uint8Array {
+  if (this.offset + length > this.content.length) {
+    throw new Error("Not enough data to read byte array");
+  }
+  const bytes = asReference
+    ? this.content.subarray(this.offset, this.offset + length)
+    : this.content.slice(this.offset, this.offset + length);
+  this.offset += length;
+  return bytes;
+}
+```
+
+## Arrays
+
+Deserialize arrays using callback functions that specify how to read each element:
+
+### Simple Arrays
+
+```typescript
+// Array with 1-byte length prefix
+const numbers = sia.readArray8((s) => s.readUInt32());
+
+// Array with 2-byte length prefix
+const numbers = sia.readArray16((s) => s.readUInt16());
+
+// Array with 4-byte length prefix
+const numbers = sia.readArray32((s) => s.readUInt32());
+
+// Array with 8-byte length prefix
+const numbers = sia.readArray64((s) => s.readUInt64());
+```
+
+### Complex Objects
+
+Deserialize arrays of structured objects:
+
+```typescript
+interface Player {
+  name: string;
+  score: number;
+  active: boolean;
+}
+
+const players = sia.readArray16<Player>((s) => ({
+  name: s.readString8(),
+  score: s.readUInt32(),
+  active: s.readBool(),
+}));
+```
+
+**Implementation:**
+
+```typescript
+private readArray<T>(length: number, fn: (s: Sia) => T): T[] {
+  const array = new Array(length);
+  for (let i = 0; i < length; i++) {
+    array[i] = fn(this);
+  }
+  return array;
+}
+
+readArray8<T>(fn: (s: Sia) => T): T[] {
+  const length = this.readUInt8();
+  return this.readArray(length, fn);
+}
+```
+
+## Offset Management
+
+Precise control over the read position:
+
+### Seeking
+
+Jump to a specific position:
+
+```typescript
+const sia = new Sia(buffer);
+
+// Jump to byte 100
+sia.seek(100);
+
+// Read from that position
+const value = sia.readUInt32();
+```
+
+### Skipping
+
+Skip forward by a number of bytes:
+
+```typescript
+// Skip 16 bytes
+sia.skip(16);
+
+// Continue reading
+const value = sia.readString8();
+```
+
+### Example: Reading with Offsets
+
+```typescript
+const sia = new Sia(buffer);
+
+// Read header
+const version = sia.readUInt8();     // offset: 0 -> 1
+const flags = sia.readUInt16();       // offset: 1 -> 3
+
+// Skip reserved bytes
+sia.skip(5);                          // offset: 3 -> 8
+
+// Read payload
+const payload = sia.readString32();   // offset: 8 -> 8 + 4 + length
+```
+
+## Error Handling
+
+All `read*` methods validate that sufficient data is available before reading:
+
+```typescript
+const sia = new Sia(new Uint8Array(1));
+
+try {
+  sia.readUInt32(); // Needs 4 bytes, only 1 available
+} catch (error) {
+  console.error(error.message);
+  // "Not enough data to read uint32"
+}
+```
+
+### Common Errors
+
+<AccordionGroup>
+  <Accordion title="Not enough data to read uint8">
+    Attempted to read 1 byte, but the buffer has reached its end.
+    
+    **Fix:** Ensure the buffer contains the expected data or check `offset` before reading.
+  </Accordion>
+  
+  <Accordion title="Not enough data to read uint16/32/64">
+    Attempted to read 2/4/8 bytes, but insufficient bytes remain in the buffer.
+    
+    **Fix:** Verify serialization and deserialization use matching types.
+  </Accordion>
+  
+  <Accordion title="Not enough data to read byte array">
+    The specified length exceeds the remaining buffer size.
+    
+    **Fix:** Ensure the serialized data is complete and not corrupted.
+  </Accordion>
+</AccordionGroup>
+
+## Practical Example: Game State
+
+Complete example of deserializing a game state:
+
+```typescript
+interface GameState {
+  level: number;
+  playerName: string;
+  health: number;
+  mana: number;
+  inventory: string[];
+  questsCompleted: boolean[];
+}
+
+function deserializeGameState(buffer: Uint8Array): GameState {
+  const sia = new Sia(buffer);
+  
+  return {
+    level: sia.readUInt16(),
+    playerName: sia.readString8(),
+    health: sia.readUInt32(),
+    mana: sia.readUInt32(),
+    inventory: sia.readArray8((s) => s.readString8()),
+    questsCompleted: sia.readArray8((s) => s.readBool()),
+  };
+}
+
+// Usage
+const gameState = deserializeGameState(serializedBuffer);
+console.log(gameState);
+/*
+{
+  level: 42,
+  playerName: "DragonSlayer",
+  health: 850,
+  mana: 320,
+  inventory: ["Sword", "Shield", "Potion"],
+  questsCompleted: [true, true, false, true]
+}
+*/
+```
+
+## Round-Trip Example
+
+Demonstrating complete serialization and deserialization:
+
+```typescript
+// Original data
+const original = {
+  id: 12345,
+  name: "Alice",
+  tags: ["player", "admin", "premium"],
+  verified: true,
+};
+
+// Serialize
+const sia = new Sia();
+sia
+  .addUInt32(original.id)
+  .addString8(original.name)
+  .addArray8(original.tags, (s, tag) => s.addString8(tag))
+  .addBool(original.verified);
+
+const serialized = sia.toUint8Array();
+console.log(`Serialized to ${serialized.length} bytes`);
+
+// Deserialize
+const reader = new Sia(serialized);
+const restored = {
+  id: reader.readUInt32(),
+  name: reader.readString8(),
+  tags: reader.readArray8((s) => s.readString8()),
+  verified: reader.readBool(),
+};
+
+console.log(restored);
+// { id: 12345, name: "Alice", tags: ["player", "admin", "premium"], verified: true }
+```
+
+## Common Patterns
+
+<AccordionGroup>
+  <Accordion title="Optional Fields">
+    Read optional data by checking a boolean flag:
+    
+    ```typescript
+    function deserializeOptional(buffer: Uint8Array): string | null {
+      const sia = new Sia(buffer);
+      const hasData = sia.readBool();
+      
+      return hasData ? sia.readString8() : null;
+    }
+    ```
+  </Accordion>
+  
+  <Accordion title="Versioning">
+    Handle different versions of serialized data:
+    
+    ```typescript
+    function deserializeWithVersion(buffer: Uint8Array) {
+      const sia = new Sia(buffer);
+      const version = sia.readUInt8();
+      
+      if (version === 1) {
+        return { data: sia.readString8() };
+      } else if (version === 2) {
+        return {
+          data: sia.readString8(),
+          timestamp: sia.readUInt32(),
+        };
+      }
+      
+      throw new Error(`Unsupported version: ${version}`);
+    }
+    ```
+  </Accordion>
+  
+  <Accordion title="Partial Reading">
+    Read only specific fields without deserializing everything:
+    
+    ```typescript
+    // Read just the header, skip the rest
+    const sia = new Sia(buffer);
+    const header = {
+      version: sia.readUInt8(),
+      flags: sia.readUInt16(),
+    };
+    // Don't read the rest
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Match serialization order" icon="arrows-left-right">
+    Always read data in the exact same order it was written
+  </Card>
+  
+  <Card title="Use error handling" icon="shield-exclamation">
+    Wrap deserialization in try-catch blocks to handle corrupted data
+  </Card>
+  
+  <Card title="Validate data" icon="check">
+    Check deserialized values are within expected ranges
+  </Card>
+  
+  <Card title="Reset offset before reading" icon="rotate-left">
+    Call `seek(0)` before reading data you just serialized
+  </Card>
+</CardGroup>
+
+## Performance Tips
+
+<Steps>
+  <Step title="Use references for large byte arrays">
+    Pass `true` to `readByteArray*` methods to avoid copying large buffers
+    
+    ```typescript
+    const data = sia.readByteArray32(true); // Reference, not copy
+    ```
+  </Step>
+  
+  <Step title="Pre-allocate result arrays">
+    For known-size arrays, the `readArray*` methods automatically pre-allocate the correct size
+  </Step>
+  
+  <Step title="Avoid repeated offset checking">
+    The library handles offset validation internally—don't add redundant checks
+  </Step>
+  
+  <Step title="Reuse Sia instances">
+    Reset offset with `seek(0)` instead of creating new instances
+  </Step>
+</Steps>
+
+<Note>
+  All read methods automatically advance the buffer offset. You never need to manually calculate or update positions when reading data sequentially.
+</Note>
