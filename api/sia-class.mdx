@@ -149,3 +149,140 @@ const sia = new Sia();
 const bytes = new Uint8Array([1, 2, 3, 4]);
 sia.embedBytes(bytes);
 ```
+
+## Data Extraction Methods
+
+### `toUint8Array()`
+
+Extracts the serialized data as a new Uint8Array, copying only the bytes that have been written (from 0 to current offset).
+
+**Returns:** `Uint8Array` - A copy of the buffer content from 0 to the current offset.
+
+```typescript
+const sia = new Sia();
+sia.addUInt32(100);
+sia.addString8("Hello");
+
+const bytes = sia.toUint8Array();
+console.log(bytes); // Uint8Array containing the serialized data
+```
+
+<Note>
+  This method creates a **copy** of the buffer. For zero-copy extraction, use `toUint8ArrayReference()`.
+</Note>
+
+### `toUint8ArrayReference()`
+
+Extracts the serialized data as a Uint8Array reference (subarray) without copying. This is a zero-copy operation that returns a view into the internal buffer.
+
+**Returns:** `Uint8Array` - A reference to the buffer content from 0 to the current offset.
+
+```typescript
+const sia = new Sia();
+sia.addUInt32(100);
+
+const ref = sia.toUint8ArrayReference();
+// ref points to the internal buffer - don't modify it!
+```
+
+<Warning>
+  The returned Uint8Array is a **reference** to the internal buffer. Do not modify it, as this will corrupt the buffer. Use this only for read-only operations or when you need maximum performance.
+</Warning>
+
+### `slice(start: number, end: number)`
+
+Returns a copy of a portion of the buffer between the specified start and end positions.
+
+<ParamField path="start" type="number" required>
+  The starting byte index (inclusive).
+</ParamField>
+
+<ParamField path="end" type="number" required>
+  The ending byte index (exclusive).
+</ParamField>
+
+**Returns:** `Uint8Array` - A copy of the specified buffer slice.
+
+```typescript
+const sia = new Sia();
+sia.addUInt32(100);
+sia.addUInt32(200);
+sia.addUInt32(300);
+
+const slice = sia.slice(4, 8); // Get the second uint32
+console.log(new Sia(slice).seek(0).readUInt32()); // 200
+```
+
+### `get(offset: number)`
+
+Reads a single byte at the specified offset without changing the current read/write position.
+
+<ParamField path="offset" type="number" required>
+  The byte offset to read from.
+</ParamField>
+
+**Returns:** `number` - The byte value at the specified offset (0-255).
+
+```typescript
+const sia = new Sia();
+sia.addUInt8(10);
+sia.addUInt8(20);
+sia.addUInt8(30);
+
+console.log(sia.get(0)); // 10
+console.log(sia.get(1)); // 20
+console.log(sia.get(2)); // 30
+// Current offset is still 3, unchanged
+```
+
+### `length` (getter)
+
+Gets the total size of the underlying buffer.
+
+**Returns:** `number` - The total buffer size in bytes.
+
+```typescript
+const sia = Sia.alloc(1024);
+console.log(sia.length); // 1024
+
+sia.addUInt32(100);
+console.log(sia.length); // Still 1024 (buffer size, not data size)
+console.log(sia.offset); // 4 (amount of data written)
+```
+
+<Info>
+  The `length` property returns the **total buffer capacity**, not the amount of data written. Use the `offset` property to get the current write position.
+</Info>
+
+## Properties
+
+The Sia class inherits and exposes the following properties from the Buffer class:
+
+- **`offset`** (`number`): The current read/write position in the buffer
+- **`size`** (`number`): The total size of the buffer (same as `length`)
+- **`content`** (`Uint8Array`): The underlying buffer
+- **`dataView`** (`DataView`): DataView for reading/writing multi-byte values
+
+## Complete Example
+
+```typescript
+import { Sia } from "@timeleap/sia";
+
+// Create and populate a Sia instance
+const sia = Sia.alloc(256);
+sia.addString8("user@example.com");
+sia.addUInt32(42);
+sia.addBool(true);
+
+// Extract data
+const bytes = sia.toUint8Array();
+console.log("Serialized size:", bytes.length);
+
+// Read it back
+const reader = new Sia(bytes);
+const email = reader.readString8();
+const userId = reader.readUInt32();
+const active = reader.readBool();
+
+console.log({ email, userId, active });
+```
